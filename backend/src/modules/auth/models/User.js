@@ -71,6 +71,7 @@ const userSchema = new mongoose.Schema(
 
     // CNIC verification (real-time OCR check result at capture time)
     cnicVerified: { type: Boolean, default: false },
+    cnicReviewRequired: { type: Boolean, default: false }, // OCR could not confirm the card → manual check
     cnicUploadedAt: { type: Date },       // when CNIC was uploaded (for auto-verify)
 
     // User preferences (synced across devices)

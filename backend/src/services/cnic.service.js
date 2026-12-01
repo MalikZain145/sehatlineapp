@@ -19,43 +19,80 @@ const { createWorker } = require('tesseract.js');
 let Jimp = null;
 try { Jimp = require('jimp'); } catch (e) { Jimp = null; } // pure-JS preprocessing
 
-// Pre-process a CNIC photo for OCR: upscale small shots, grayscale, normalize
-// (stretch contrast), a touch more contrast, and optionally rotate. This alone
-// turns most "needs 2-3 tries" photos into a clean first-pass read. Falls back
-// to the raw image if Jimp isn't available.
-async function preprocess(input, rotateDeg = 0) {
+const { fuzzyIncludes, findCnicNumber, findCnicCandidates, editDistance, countDates, normalizeText, normalizeDigits } = require('./ocr.util');
+
+// ---------------------------------------------------------------------------
+// Image pre-processing
+// ---------------------------------------------------------------------------
+// A phone photo of a CNIC is hard for OCR: a patterned security background,
+// small print, glare and slight blur. One fixed filter cannot handle every
+// photo, so we prepare up to three VARIANTS of the same image and OCR each
+// one only when the previous reads were not conclusive:
+//   • 'base'    — grayscale + contrast stretch (clean, well-lit photos)
+//   • 'sharp'   — larger upscale + unsharp mask (soft / low-resolution photos)
+//   • 'binary'  — high-contrast black/white (busy background, faint print)
+// Every variant is upscaled so the text is tall enough for Tesseract
+// (~2000px on the long edge works best for a card of this size).
+const SHARPEN_KERNEL = [
+  [0, -1, 0],
+  [-1, 5, -1],
+  [0, -1, 0],
+];
+
+async function preprocess(input, rotateDeg = 0, variant = 'base') {
   if (!Jimp) return input;
   const img = await Jimp.read(input);
   const maxSide = Math.max(img.bitmap.width, img.bitmap.height);
-  if (maxSide < 1500) img.scale(1500 / maxSide);          // OCR likes ~1500px on the long edge
-  else if (maxSide > 2600) img.scale(2600 / maxSide);     // cap huge photos for speed
-  img.grayscale().normalize().contrast(0.22);
+  const target = variant === 'base' ? 1600 : 2200;
+  if (maxSide < target) img.scale(target / maxSide, Jimp.RESIZE_BICUBIC);
+  else if (maxSide > 2600) img.scale(2600 / maxSide);
+  img.grayscale().normalize();
+  if (variant === 'base') {
+    img.contrast(0.22);
+  } else if (variant === 'sharp') {
+    img.convolute(SHARPEN_KERNEL).contrast(0.15);
+  } else if (variant === 'binary') {
+    img.contrast(0.35).threshold({ max: 150, autoGreyscale: false });
+  }
   if (rotateDeg) img.rotate(rotateDeg);                    // resizes canvas to fit
   return img.getBufferAsync(Jimp.MIME_PNG);
 }
-const { fuzzyIncludes, findCnicNumber, findCnicCandidates, editDistance, countDates, normalizeText, normalizeDigits } = require('./ocr.util');
 
+// ---------------------------------------------------------------------------
+// Tesseract workers
+// ---------------------------------------------------------------------------
 // The English OCR model is BUNDLED in the backend root (eng.traineddata), so
-// Tesseract never has to download it from a CDN — that download was what made
-// CNIC verification hang and time out on some networks. We also keep ONE
-// persistent worker (loaded once) instead of re-loading the model per request.
+// Tesseract never downloads it from a CDN (that download used to make CNIC
+// verification hang). Workers are created once and reused.
+//
+// Each worker keeps its own fixed settings, so concurrent requests can never
+// change each other's parameters:
+//   • text   — PSM 6  (one uniform block: the whole card)
+//   • sparse — PSM 11 (scattered text: picks up labels the block mode skips)
+//   • digits — PSM 11 + digit whitelist (reads the 13-digit number on its own,
+//              so letters can never be confused with digits)
 const BACKEND_ROOT = path.join(__dirname, '..', '..');
-let _workerPromise = null;
+const WORKER_PARAMS = {
+  text: { tessedit_pageseg_mode: '6' },
+  sparse: { tessedit_pageseg_mode: '11' },
+  digits: { tessedit_pageseg_mode: '11', tessedit_char_whitelist: '0123456789-' },
+};
+const _workers = {};
 
-async function getOcrWorker() {
-  if (_workerPromise) return _workerPromise;
-  _workerPromise = (async () => {
+function getOcrWorker(kind = 'text') {
+  if (_workers[kind]) return _workers[kind];
+  _workers[kind] = (async () => {
     const worker = await createWorker('eng', 1, {
       langPath: process.env.TESS_LANG_PATH || BACKEND_ROOT,
       gzip: false,             // the bundled file is a raw .traineddata
       cacheMethod: 'readOnly', // never try to fetch/refresh from the network
     });
-    await worker.setParameters({ tessedit_pageseg_mode: '6' });
+    await worker.setParameters(WORKER_PARAMS[kind]);
     return worker;
   })();
   // If init fails (e.g. missing model), reset so the next request can retry.
-  _workerPromise.catch(() => { _workerPromise = null; });
-  return _workerPromise;
+  _workers[kind].catch(() => { delete _workers[kind]; });
+  return _workers[kind];
 }
 
 // Keyword signals commonly present on a Pakistani CNIC.
@@ -68,6 +105,10 @@ const CNIC_KEYWORDS = [
   { word: 'country of stay', weight: 22 },
   { word: 'identity number', weight: 20 },
   { word: 'registration number', weight: 12 },
+  // The BACK of a current (smart) CNIC is printed almost entirely in Urdu.
+  // Its English text is just the CNIC number, a serial number and this line.
+  { word: 'registrar general of pakistan', weight: 35 },
+  { word: 'registrar general', weight: 25 },
 
   // Medium — common on ID documents generally
   { word: 'pakistan', weight: 14 },
@@ -268,7 +309,33 @@ function extractName(rawText) {
   return '';
 }
 
+// Every line that could hold the holder's English name: the text after each
+// "Name" label (not Father/Husband) and the next three lines with Latin letters.
+function extractNameCandidates(rawText) {
+  const lines = (rawText || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const low = lines[i].toLowerCase();
+    if (!/\bname\b/.test(low) || /father|husband/.test(low)) continue;
+    const sameLine = lines[i].replace(/name/i, '').trim();
+    if (englishLetterCount(sameLine) >= 3) out.push(sameLine);
+    for (let j = i + 1; j <= i + 3 && j < lines.length; j++) {
+      if (/father|husband/i.test(lines[j])) break;
+      if (englishLetterCount(lines[j]) >= 3) out.push(lines[j]);
+    }
+  }
+  return out;
+}
+
 // (DOB parsing/matching is handled by parseDate + datesMatch above.)
+
+// Number of positions at which two equal-length digit strings differ.
+function digitDistance(a, b) {
+  if (a.length !== b.length) return Math.max(a.length, b.length);
+  let d = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++;
+  return d;
+}
 
 // Compare the data the USER typed against what OCR read from the CNIC image.
 // Returns { match: boolean, fields: {cnic, name, dob}, extracted, message }.
@@ -291,51 +358,80 @@ function matchCnicData(rawText, userData) {
   //   • the number the user typed must EXACTLY equal one we read.
   // A single wrong digit fails. If the card's number can't be read cleanly,
   // we reject (ask for a sharper photo) rather than letting it slide.
+  // Two kinds of failure are told apart:
+  //   • UNCLEAR  — the number could not be read, or the read differs from the
+  //                typed number by only 1–2 digits (typical OCR slip). The
+  //                user is asked for a sharper photo, not told they are wrong.
+  //   • MISMATCH — the card clearly shows a different number (3+ digits off).
+  let unclear = false;
+  let definiteMismatch = false;
   if (userData.cnic) {
     const userCnic = String(userData.cnic).replace(/\D/g, '');
     if (userCnic.length !== 13) {
       result.cnic = false;
+      definiteMismatch = true;
       firstError = firstError || 'Please enter your full 13-digit CNIC number.';
     } else if (cnicCandidates.length === 0) {
       result.cnic = false;
+      unclear = true;
       firstError = firstError ||
         'We could not clearly read the CNIC number on the card. Please retake a sharp, glare-free photo of the front with the number fully in frame.';
     } else if (!cnicCandidates.includes(userCnic)) {
       result.cnic = false;
-      firstError = firstError ||
-        'The CNIC number you entered does not match the card. Please check every digit and enter it exactly as printed.';
+      const closest = Math.min(...cnicCandidates.map((c) => digitDistance(c, userCnic)));
+      // A "clean" read is the number exactly as printed (5-7-1 digits with
+      // dashes). Only a clean read that is far from the typed number proves
+      // the card is someone else's; a noisy read is treated as unclear.
+      const cleanReads = (text.match(/\b\d{5}-\d{7}-\d\b/g) || []).map((s) => s.replace(/\D/g, ''));
+      if (closest <= 2 || cleanReads.length === 0) {
+        unclear = true;
+        firstError = firstError ||
+          'A few digits of the CNIC number were not clear in the photo. Please retake it closer, in good light, without glare.';
+      } else {
+        definiteMismatch = true;
+        firstError = firstError ||
+          'The CNIC number you entered does not match the card. Please check every digit and enter it exactly as printed.';
+      }
     }
   }
 
-  // ---- Name (STRICT) ----
+  // ---- Name ----
   // The entered name must genuinely correspond to the English name on the
-  // card: most of the user's significant words (3+ letters) must appear on the
-  // card, allowing a small OCR edit tolerance per word. Sharing just one word
-  // (e.g. only "Muhammad") is NOT enough. If OCR couldn't read a name at all,
-  // the CNIC gate above still protects identity, so we don't hard-fail on a
-  // missing read alone.
-  if (userData.name && extractedName) {
+  // card: most of the user's significant words (3+ letters) must appear,
+  // allowing a small OCR edit tolerance per word. Sharing one word (e.g. only
+  // "Muhammad") is NOT enough. The card's name line is found near the "Name"
+  // label; since Urdu print beside it can garble a single line, every line in
+  // that window is tried. If no label was read at all, the whole card text is
+  // used as the search space.
+  const numberConfirmed = result.cnic && cnicCandidates.length > 0 && !!userData.cnic;
+  if (userData.name) {
     const un = normalizeName(userData.name);
-    const en = normalizeName(extractedName);
     const userWords = un.split(' ').filter((w) => w.length >= 3);
-    const cnicWords = en.split(' ').filter((w) => w.length >= 2);
+    const lineSets = extractNameCandidates(text);
+    const searchSpace = lineSets.length ? lineSets : [text];
 
-    const wordMatches = (uw) => cnicWords.some((cw) => {
-      if (cw === uw || cw.includes(uw) || uw.includes(cw)) return true;
-      const tol = uw.length <= 4 ? 1 : 2; // OCR tolerance scales with length
-      return editDistance(cw, uw, tol) <= tol;
-    });
-
-    if (userWords.length && cnicWords.length) {
+    const lineMatches = (line) => {
+      const cnicWords = normalizeName(line).split(' ').filter((w) => w.length >= 2);
+      if (!cnicWords.length) return false;
+      const wordMatches = (uw) => cnicWords.some((cw) => {
+        if (cw === uw || (cw.length >= 3 && (cw.includes(uw) || uw.includes(cw)))) return true;
+        const tol = uw.length <= 4 ? 1 : 2; // OCR tolerance scales with length
+        return editDistance(cw, uw, tol) <= tol;
+      });
       const matched = userWords.filter(wordMatches).length;
       const ratio = matched / userWords.length;
-      // Require a clear majority of the name to line up (and, for multi-word
-      // names, at least two matching words).
-      const enough = ratio >= 0.6 && (userWords.length === 1 ? matched >= 1 : matched >= 2);
-      if (!enough) {
-        result.name = false;
-        firstError = firstError || 'The name you entered does not match the name on the CNIC. Please enter it exactly as printed on your card.';
-      }
+      // A clear majority of the name must line up (two words for multi-word names).
+      return ratio >= 0.6 && (userWords.length === 1 ? matched >= 1 : matched >= 2);
+    };
+
+    if (userWords.length && !searchSpace.some(lineMatches)) {
+      result.name = false;
+      // Only call it a mismatch when the card was otherwise read well (its
+      // number matched); on a poor read it is a photo-quality problem.
+      if (numberConfirmed) definiteMismatch = true; else unclear = true;
+      firstError = firstError || (numberConfirmed
+        ? 'The name you entered does not match the name on the CNIC. Please enter it exactly as printed on your card.'
+        : 'The name on the card was not clear in the photo. Please retake it in good light, without glare.');
     }
   }
 
@@ -348,6 +444,7 @@ function matchCnicData(rawText, userData) {
       const anyMatch = extractedDates.some((d) => datesMatch(parseDate(d), userDate));
       if (!anyMatch) {
         result.dob = false;
+        if (numberConfirmed) definiteMismatch = true; else unclear = true;
         // Show what we actually read, so the user can see the discrepancy
         // rather than guessing.
         const seen = extractedDates.slice(0, 3).join(', ');
@@ -362,6 +459,8 @@ function matchCnicData(rawText, userData) {
   const match = result.cnic && result.name && result.dob;
   return {
     match,
+    // Why it failed: MISMATCH (details differ) wins over UNCLEAR (photo issue).
+    code: match ? null : (definiteMismatch ? 'MISMATCH' : (unclear ? 'UNCLEAR' : 'MISMATCH')),
     fields: result,
     extracted: { cnic: extractedCnic, name: extractedName, dates: extractedDates },
     message: firstError,
@@ -429,96 +528,143 @@ function analyzeText(rawText, side = 'front') {
   };
 }
 
-// Run OCR on an image (file path or buffer) and return the verdict.
-//
-// By default tesseract.js downloads its English model from a CDN on first
-// use (fine in most environments). For OFFLINE/production reliability you
-// can bundle the model and point to it with env vars:
-//   TESS_LANG_PATH   → folder containing eng.traineddata (or a URL)
-// Download the file once from:
-//   https://github.com/naptha/tessdata/raw/main/eng.traineddata
-// place it in backend/tessdata/ and set TESS_LANG_PATH=./tessdata
-// One OCR pass on a prepared buffer (PSM 6 = single uniform block, best for ID
-// cards). Model is local, so recognition is a few seconds, not a download.
-async function ocrOnce(buffer, timeoutMs = 30000) {
-  // Race worker acquisition + recognition against a timeout. On serverless
-  // (Vercel free tier ~10s cap) we pass a short timeout so a slow cold-start
-  // OCR is abandoned gracefully instead of getting the whole request killed.
+// ---------------------------------------------------------------------------
+// OCR pipeline
+// ---------------------------------------------------------------------------
+// One OCR pass on a prepared buffer with the given worker, raced against a
+// timeout so a slow pass is abandoned instead of hanging the request.
+async function ocrOnce(buffer, timeoutMs = 30000, kind = 'text') {
+  let timer;
   const run = (async () => {
-    const worker = await getOcrWorker();
+    const worker = await getOcrWorker(kind);
     const { data } = await worker.recognize(buffer);
     return data.text || '';
   })();
-  const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('OCR timeout')), timeoutMs));
-  return Promise.race([run, timeoutPromise]);
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('OCR timeout')), timeoutMs);
+  });
+  try {
+    return await Promise.race([run, timeoutPromise]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-// A read is "strong" (stop searching) when it's clearly a CNIC — and, for the
-// FRONT, when we could actually pull the 13-digit number off it.
-function isStrongRead(verdict, side, text) {
+// A read is "strong" (stop searching) when it is clearly a CNIC and, for the
+// FRONT, the 13-digit number was read as well.
+// When the caller knows the number the user typed (`expectedCnic`), a front
+// read is only strong once that exact number has been read — so a genuine card
+// gets every remaining pass before we give up on it.
+function isStrongRead(verdict, side, text, expectedCnic = '') {
   if (!verdict.isCnic) return false;
-  if (side === 'front') return !!extractCnicNumber(text);
-  return true;
+  if (side !== 'front') return true;
+  const candidates = findCnicCandidates(text);
+  if (expectedCnic) return candidates.includes(expectedCnic);
+  return candidates.length > 0;
 }
 
-async function detectCnic(imagePathOrBuffer, side = 'front') {
-  // On serverless (Vercel free tier) the whole HTTP function is killed at ~10s,
-  // so we cannot afford several multi-second OCR passes. There we do a single
-  // upright pass with a tight timeout and an overall deadline; if OCR can't
-  // finish in time we return a `degraded` verdict so the caller can soft-pass
-  // signup instead of hard-failing. Locally (no timeout pressure) we keep the
-  // full multi-orientation search for maximum accuracy.
-  // The app now uploads a normalised ~1500px JPEG, so OCR is fast enough on the
-  // hosted backend to try upright AND upside-down (the loop early-exits the
-  // moment it gets a strong read, so an upright card still finishes in one pass).
+function pack(text, side, orientation, passes) {
+  const verdict = analyzeText(text, side);
+  return {
+    ok: true,
+    ...verdict,
+    rawText: text,
+    orientation,
+    passes,
+    textPreview: (text || '').replace(/\s+/g, ' ').trim().slice(0, 160),
+  };
+}
+
+// Detect a CNIC in an image (file path or buffer).
+//
+// Stage 1 — orientation: OCR the 'base' variant upright, then upside-down and
+//   sideways, stopping as soon as one orientation gives a strong read.
+// Stage 2 — refinement (only when stage 1 was not strong): at the best
+//   orientation, OCR the 'sharp' and 'binary' variants, a sparse-text pass,
+//   and (front only) a digits-only pass for the 13-digit number. The texts of
+//   all passes are combined, so a field that one pass missed can come from
+//   another. The number must still EXACTLY equal what the user typed, so
+//   extra passes add recall without weakening the identity check.
+//
+// On serverless hosts (Vercel ~10s limit) the budget is tight, so we run fewer
+// passes and flag a timed-out read as `degraded`; the controller then lets the
+// user continue under manual review instead of rejecting a genuine card.
+async function detectCnic(imagePathOrBuffer, side = 'front', options = {}) {
+  const expectedCnic = String(options.expectedCnic || '').replace(/\D/g, '');
   const SERVERLESS = !!(process.env.VERCEL || process.env.NOW_REGION || process.env.AWS_REGION);
-  const orientations = SERVERLESS ? [0, 180] : [0, 180, 90, 270];
-  const perPassMs = SERVERLESS ? 4500 : 30000;
-  const deadline = Date.now() + (SERVERLESS ? 8500 : 120000);
+  const orientations = [0, 180, 90, 270];
+  const perPassMs = SERVERLESS ? 3500 : 12000;
+  // Overall budget: hosted functions are killed at ~10s; locally we still cap
+  // the wait so the user is never left on a spinner for long.
+  const deadline = Date.now() + (SERVERLESS ? 8500 : 25000);
+  const timeLeft = () => deadline - Date.now();
 
   try {
+    // ---- Stage 1: find the orientation ----
     let best = null;
-    let anyOcrOk = false;      // did ANY OCR pass actually return text?
+    let anyOcrOk = false;
     for (const deg of orientations) {
-      if (Date.now() > deadline) break;
+      if (timeLeft() < 1500) break;
       let text = '';
       try {
-        const buf = await preprocess(imagePathOrBuffer, deg);
-        text = await ocrOnce(buf, perPassMs);
+        const buf = await preprocess(imagePathOrBuffer, deg, 'base');
+        text = await ocrOnce(buf, Math.min(perPassMs, timeLeft()), 'text');
         anyOcrOk = true;
       } catch (e) {
-        // If preprocessing/OCR failed, fall back to the raw image for upright.
-        if (deg === 0) {
-          try { text = await ocrOnce(imagePathOrBuffer, perPassMs); anyOcrOk = true; }
-          catch (_) { text = ''; }
-        } else continue;
+        if (deg !== 0) continue;
+        try {
+          text = await ocrOnce(imagePathOrBuffer, Math.min(perPassMs, timeLeft()), 'text');
+          anyOcrOk = true;
+        } catch (_) { text = ''; }
       }
-      const verdict = analyzeText(text, side);
-      const packed = {
-        ok: true, ...verdict, rawText: text, orientation: deg,
-        textPreview: (text || '').replace(/\s+/g, ' ').trim().slice(0, 160),
+      const packed = pack(text, side, deg, ['base']);
+      if (!best || (packed.confidence || 0) > (best.confidence || 0)) best = packed;
+      if (isStrongRead(packed, side, text, expectedCnic)) return packed;
+      // Clearly a CNIC at this orientation — no need to try the others.
+      if (packed.isCnic && packed.confidence >= 70) break;
+    }
+
+    if (!anyOcrOk || !best) {
+      return {
+        ok: false, degraded: SERVERLESS, isCnic: false, confidence: 0, rawText: '',
+        signals: { hasCnicNumber: false, matchedKeywords: [], wordCount: 0 },
       };
-      if (!best || (verdict.confidence || 0) > (best.confidence || 0)) best = packed;
-      if (isStrongRead(verdict, side, text)) { best = packed; break; }
     }
-    if (best) {
-      // On serverless a single rushed pass may read a real card weakly. Rather
-      // than falsely reject a legitimate user, treat a non-confident hosted
-      // read as degraded so the caller soft-passes (a confident read still goes
-      // through the normal strict match path).
-      if (SERVERLESS && !best.isCnic) best.degraded = true;
-      return best;
+
+    // ---- Stage 2: refine at the best orientation ----
+    const deg = best.orientation || 0;
+    const texts = [best.rawText];
+    const passes = ['base'];
+    const extraPasses = [
+      { variant: 'sharp', kind: 'text' },
+      ...(side === 'front' ? [{ variant: 'sharp', kind: 'digits' }] : []),
+      { variant: 'binary', kind: 'text' },
+      { variant: 'base', kind: 'sparse' },
+      ...(side === 'front' ? [{ variant: 'binary', kind: 'digits' }] : []),
+    ];
+    for (const { variant, kind } of extraPasses) {
+      if (timeLeft() < 2000) break;
+      try {
+        const buf = await preprocess(imagePathOrBuffer, deg, variant);
+        const text = await ocrOnce(buf, Math.min(perPassMs, timeLeft()), kind);
+        if (text && text.trim()) {
+          texts.push(text);
+          passes.push(`${variant}/${kind}`);
+        }
+      } catch (_) { /* skip a failed pass */ }
+      const merged = pack(texts.join('\n'), side, deg, passes.slice());
+      if (isStrongRead(merged, side, merged.rawText, expectedCnic)) return merged;
     }
-    // No usable read at all — on serverless this is almost always an OCR
-    // timeout (cold start / CPU limit), so flag it degraded for a soft-pass.
-    return {
-      ok: false, degraded: SERVERLESS, isCnic: false, confidence: 0, rawText: '',
-      signals: { hasCnicNumber: false, matchedKeywords: [] },
-    };
+
+    const merged = pack(texts.join('\n'), side, deg, passes);
+    // A hosted read that ran out of time without a verdict is not trustworthy
+    // enough to reject a real user — mark it degraded.
+    if (SERVERLESS && !merged.isCnic) merged.degraded = true;
+    return merged;
   } catch (err) {
     return {
       ok: false, degraded: SERVERLESS, isCnic: false, confidence: 0, error: err.message, rawText: '',
-      signals: { hasCnicNumber: false, matchedKeywords: [] },
+      signals: { hasCnicNumber: false, matchedKeywords: [], wordCount: 0 },
     };
   }
 }

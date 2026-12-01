@@ -10,7 +10,7 @@ const { createSession } = require('../services/auth.service');
 const { validateSignup, validateLogin } = require('../validations/auth.validation');
 const emailService = require('../../../services/email.service');
 const logger = require('../../../utils/logger');
-const { isValidCnicToken } = require('../../../utils/cnicToken');
+const { isValidCnicToken, cnicTokenNeedsReview } = require('../../../utils/cnicToken');
 
 // A throwaway bcrypt hash used to equalize login timing when the account
 // doesn't exist (so response time can't be used to enumerate accounts).
@@ -89,18 +89,20 @@ async function signup(req, res, next) {
       }
     };
 
-    const cnicVerified = isVerifiedImage(cnicFrontImage, 'front') && isVerifiedImage(cnicBackImage, 'back');
-    // CNIC photo capture has been REMOVED from the app (it was unreliable on
-    // iOS and blocked genuine users). Images are therefore optional: signup
-    // needs only the typed CNIC + CDA card (both still unique-checked above).
-    // Set CNIC_REQUIRE_IMAGES=true to make the photos mandatory again.
-    const requireImages = String(process.env.CNIC_REQUIRE_IMAGES || '').toLowerCase() === 'true';
-    if (requireImages && !cnicVerified) {
+    const imagesValid = isVerifiedImage(cnicFrontImage, 'front') && isVerifiedImage(cnicBackImage, 'back');
+    // A side that OCR could not confirm was accepted for MANUAL REVIEW; its
+    // proof carries a review mark (signed token, or a "review-" file name).
+    const needsReview = (p) => cnicTokenNeedsReview(p) || path.basename(String(p)).startsWith('review-');
+    const reviewRequired = imagesValid && (needsReview(cnicFrontImage) || needsReview(cnicBackImage));
+    const cnicVerified = imagesValid && !reviewRequired;
+
+    // Both CNIC photos are required (captured + checked in the app). Set
+    // CNIC_REQUIRE_IMAGES=false to make them optional again.
+    const requireImages = String(process.env.CNIC_REQUIRE_IMAGES || 'true').toLowerCase() !== 'false';
+    if (requireImages && !imagesValid) {
       logger.warn(`Signup rejected — CNIC not verified (${email})`);
-      return fail(res, 422, 'Please verify both sides of your CNIC before creating an account.', 'CNIC_NOT_VERIFIED');
+      return fail(res, 422, 'Please capture and verify both sides of your CNIC before creating an account.', 'CNIC_NOT_VERIFIED');
     }
-    // If a CNIC image was provided, mark upload time so the account can
-    // auto-verify after the waiting period (Pending → Verified + blue tick).
     const user = await User.create({
       name,
       email: email.toLowerCase(),
@@ -112,16 +114,16 @@ async function signup(req, res, next) {
       dob: dob || '',
       address: address || '',
       // Only keep image refs that WE issued (never store arbitrary strings).
-      cnicFrontImage: cnicVerified ? cnicFrontImage : '',
-      cnicBackImage: cnicVerified ? cnicBackImage : '',
+      cnicFrontImage: imagesValid ? cnicFrontImage : '',
+      cnicBackImage: imagesValid ? cnicBackImage : '',
       cnicVerified,
+      cnicReviewRequired: reviewRequired,
       cnicUploadedAt: new Date(),
       accountStatus: 'active',
-      // The CNIC passed OCR and matched the entered details before we got
-      // here, so there is nothing left to wait for. Making the patient sit on
-      // "Verification Pending" for 12 hours after a check that already
-      // succeeded was just wrong.
-      isVerified: true,
+      // Verified straight away when the CNIC passed OCR and matched the typed
+      // details. A card under manual review shows "Verification Pending" until
+      // the auto-verify window in settings.controller (maybeAutoVerify) ends.
+      isVerified: !reviewRequired,
     });
 
     logger.db('INSERT', 'User', `patient ${user.email}`);

@@ -22,8 +22,11 @@ function sign(payload) {
 }
 
 // Returns a token string like: cvt1.front.1788514394648.<hmac>
-function signCnicToken(side) {
-  const s = side === 'back' ? 'back' : 'front';
+// A side accepted for MANUAL REVIEW (OCR could not confirm it) is marked with
+// "~r" (e.g. cvt1.front~r.<ts>.<hmac>); the mark is covered by the signature,
+// so it cannot be stripped off by the client.
+function signCnicToken(side, { review = false } = {}) {
+  const s = (side === 'back' ? 'back' : 'front') + (review ? '~r' : '');
   const ts = Date.now();
   const payload = `${s}.${ts}`;
   return `${PREFIX}.${payload}.${sign(payload)}`;
@@ -42,8 +45,15 @@ function isValidCnicToken(token, side) {
   } catch (_) { return false; }
   const age = Date.now() - Number(ts);
   if (!(age >= 0 && age < MAX_AGE_MS)) return false;
-  if (side && tside !== side) return false;
+  if (side && tside.replace('~r', '') !== side) return false;
   return true;
 }
 
-module.exports = { signCnicToken, isValidCnicToken, CNIC_TOKEN_PREFIX: PREFIX };
+// True when a (valid) token was issued for a side that needs manual review.
+function cnicTokenNeedsReview(token) {
+  if (typeof token !== 'string') return false;
+  const parts = token.split('.');
+  return parts.length === 4 && parts[1].endsWith('~r');
+}
+
+module.exports = { signCnicToken, isValidCnicToken, cnicTokenNeedsReview, CNIC_TOKEN_PREFIX: PREFIX };
