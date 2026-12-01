@@ -64,7 +64,7 @@ const ConsultationScreen = ({
       </View>;
   }
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} translucent backgroundColor="transparent" />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
       
       <LinearGradient colors={[COLORS.primary || '#1a73e8', COLORS.secondary || '#0d47a1']} style={styles.headerGradient} start={{
       x: 0,

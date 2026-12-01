@@ -551,7 +551,7 @@ const ChronicDashboard = ({
       </View>
     </View>;
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} translucent backgroundColor="transparent" />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
 
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} tintColor={COLORS.primary} />}>
         {renderHeader()}

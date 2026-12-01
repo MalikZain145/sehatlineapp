@@ -266,7 +266,7 @@ const InsurancePartnersScreen = ({
       </View>
     </View>;
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} translucent backgroundColor="transparent" />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
       
       <LinearGradient colors={[COLORS.primary, COLORS.secondary, COLORS.background]} start={{
       x: 0,

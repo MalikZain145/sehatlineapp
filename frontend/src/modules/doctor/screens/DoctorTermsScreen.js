@@ -19,7 +19,7 @@ export default function DoctorTermsScreen({ navigation }) {
   const styles = makeStyles(COLORS);
   return (
     <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={COLORS.background} />
+      <StatusBar barStyle={COLORS.mode === 'dark' ? 'light-content' : 'dark-content'} />
       <DoctorHeader title="Terms & Conditions" navigation={navigation} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.iconWrap}>

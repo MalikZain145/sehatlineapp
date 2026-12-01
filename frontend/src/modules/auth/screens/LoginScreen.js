@@ -408,7 +408,7 @@ const LoginScreen = ({ navigation }) => {
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
       <View style={styles.container}>
-        <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
+        <StatusBar barStyle="dark-content" />
         
         {/* Background gradient layer (same size/treatment as SignupScreen) */}
         {/* Soft mint wave anchoring the bottom of the page */}

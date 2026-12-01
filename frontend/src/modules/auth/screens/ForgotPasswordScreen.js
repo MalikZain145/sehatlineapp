@@ -178,7 +178,7 @@ export default function ForgotPasswordScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
+      <StatusBar barStyle="dark-content" />
       {/* Soft mint wave anchoring the bottom of the page */}
       <BottomWave />
 

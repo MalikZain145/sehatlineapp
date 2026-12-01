@@ -270,7 +270,7 @@ export default function HomeScreen({
     'Scheduled': COLORS.warning
   };
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.card} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} tintColor={COLORS.primary} progressViewOffset={80} />}>
         {/* Header: borderless icons flanking the centred brand mark */}

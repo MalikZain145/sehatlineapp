@@ -70,7 +70,7 @@ export default function AdminMoreScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0BAA9D" translucent />
+      <StatusBar barStyle="light-content" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 30 }}>
         <LinearGradient colors={[COLORS.primary, COLORS.secondary]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
           <TouchableOpacity style={styles.avatar} activeOpacity={0.85} onPress={() => navigation.navigate('AdminProfile')}>

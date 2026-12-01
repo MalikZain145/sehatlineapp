@@ -44,7 +44,7 @@ async function fingerprintLogin({ fingerprintToken, email }) {
 // imageUri = local file uri from the camera. side = 'front' | 'back'
 // userData = { cnic, name, dob } sent with the FRONT image so the backend
 // can match the entered data against the CNIC image.
-async function verifyCnic(imageUri, side, userData = {}) {
+async function verifyCnic(imageUri, side, userData = {}, { allowReview = false } = {}) {
   const form = new FormData();
   form.append('side', side);
   form.append('image', {
@@ -52,13 +52,19 @@ async function verifyCnic(imageUri, side, userData = {}) {
     name: `cnic-${side}.jpg`,
     type: 'image/jpeg',
   });
+  // The typed CNIC is checked against the card (back: its QR code; front: the
+  // printed number), and the CDA card number for duplicates.
+  if (userData.cnic) form.append('cnic', userData.cnic);
+  if (userData.cdaCard) form.append('cdaCard', userData.cdaCard);
   if (side === 'front') {
-    if (userData.cnic) form.append('cnic', userData.cnic);
     if (userData.name) form.append('name', userData.name);
     if (userData.dob) form.append('dob', userData.dob);
-    // Sent so the backend can reject a CDA card that's already registered.
-    if (userData.cdaCard) form.append('cdaCard', userData.cdaCard);
+  } else if (userData.qrData) {
+    // Back: the CNIC QR code payload, read live by the camera.
+    form.append('qrData', userData.qrData);
   }
+  // After repeated unclear photos the user may continue under manual review.
+  if (allowReview) form.append('allowReview', 'true');
   return api.postForm('/auth/cnic/verify', form);
 }
 

@@ -272,7 +272,7 @@ export default function ProfileScreen({
   }
   const initial = (profile.name || 'P').charAt(0).toUpperCase();
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.card} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
 
       <ScreenHeader title={editing ? 'Edit Details' : 'My Profile'} backIcon={editing ? 'close' : 'arrow-back'} onBack={() => editing ? cancelEdit() : navigation.goBack()} right={editing ? <TouchableOpacity onPress={save} disabled={saving} hitSlop={HIT}>
               {saving ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Text style={styles.save}>Save</Text>}

@@ -186,7 +186,7 @@ export default function NotificationsScreen({
       </View>;
   }
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.card} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{

@@ -37,7 +37,7 @@ export default function DoctorReportScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={COLORS.background} />
+      <StatusBar barStyle={COLORS.mode === 'dark' ? 'light-content' : 'dark-content'} />
       <DoctorHeader title="Report to Admin" navigation={navigation} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>

@@ -1,22 +1,31 @@
-// CnicCamera — full-screen in-app camera for capturing a CNIC.
+// CnicCamera — full-screen in-app camera for capturing one side of a CNIC.
 //
-// This screen only CAPTURES. Cropping happens next, in CropEditor, where the
-// user positions the box themselves. We deliberately do not auto-crop to the
-// guide frame: the camera preview is cover-cropped (4:3 sensor on a ~9:19
-// screen), so the region the user saw inside the frame cannot be derived
-// reliably from the photo alone.
+// The user lines the card up inside a card-shaped frame and taps the shutter.
+// After capture we work out where that frame sits in the PHOTO and pass it on
+// as `suggestedCrop`, so the crop editor opens with its box already around
+// the card — the user only confirms (or nudges it).
+//
+// Frame → photo mapping: on both iOS and Android the preview fills the view
+// ("cover"), i.e. the camera image is scaled up until it covers the whole view
+// and the overflow is cut off equally on both sides. Inverting that scale and
+// offset maps the on-screen frame onto the photo. A small margin is added so a
+// slightly loose framing never cuts the card's edge.
+//
+// BACK side: the camera also scans the CNIC's QR code live. The QR holds the
+// CNIC number, so once it is read the photo is taken automatically and the
+// QR text is passed on as `qrData` for an exact number check on the server.
 //
 // Gallery uploads are not supported — the card must be captured live so the
 // OCR check on the backend is meaningful.
 
 import React, { useRef, useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, Dimensions,
-  ActivityIndicator, Platform, StatusBar,
+  View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, StatusBar,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { COLORS } from '../../theme';
 import { STATUS_BAR_HEIGHT } from '../../utils/safeArea';
+import { BOTTOM_INSET } from '../../utils/bottomInset';
 
 // expo-camera is loaded defensively so a missing/old install never crashes the app.
 let CameraView = null;
@@ -29,8 +38,10 @@ try {
 } catch (e) {
   CameraView = null;
 }
+// Always call a hook (fixed per app build), even when expo-camera is missing.
+const usePermission = useCameraPermissions || (() => [null, () => {}]);
 
-// Loaded defensively too — used to NORMALISE the freshly captured photo.
+// Loaded defensively too — used to normalise the captured photo.
 let ImageManipulator = null;
 try {
   // eslint-disable-next-line global-require
@@ -39,16 +50,55 @@ try {
   ImageManipulator = null;
 }
 
-const { width, height } = Dimensions.get('window');
-const CNIC_RATIO = 1.585;                      // real CNIC aspect ratio
-const FRAME_W = width * 0.86;
-const FRAME_H = FRAME_W / CNIC_RATIO;
+export const CNIC_RATIO = 1.585;     // ID-1 card: 85.6 × 54 mm
+const FRAME_WIDTH_RATIO = 0.88;      // frame width as a share of the screen width
+const FRAME_CENTER_Y = 0.44;         // frame centre as a share of the view height
+const CROP_MARGIN = 0.06;            // extra room around the frame in the crop
+const MAX_LONG_EDGE = 2400;          // keep detail, limit upload size
+
+// Where the guide frame sits inside a view of the given size.
+function frameRect(viewW, viewH) {
+  const w = viewW * FRAME_WIDTH_RATIO;
+  const h = w / CNIC_RATIO;
+  return { x: (viewW - w) / 2, y: viewH * FRAME_CENTER_Y - h / 2, w, h };
+}
+
+// Map the on-screen frame onto the captured photo (pixels).
+function frameToPhoto(frame, viewW, viewH, photoW, photoH) {
+  if (!viewW || !viewH || !photoW || !photoH) return null;
+  // The app is portrait-only; a landscape photo would mean the orientation was
+  // not baked in, and the mapping would be wrong — let the editor centre instead.
+  if ((photoW > photoH) !== (viewW > viewH)) return null;
+
+  const scale = Math.max(viewW / photoW, viewH / photoH);   // cover scale
+  const offX = (photoW * scale - viewW) / 2;                 // cut off left/right
+  const offY = (photoH * scale - viewH) / 2;                 // cut off top/bottom
+
+  const mx = frame.w * CROP_MARGIN;
+  const my = frame.h * CROP_MARGIN;
+  let x = (frame.x - mx + offX) / scale;
+  let y = (frame.y - my + offY) / scale;
+  let w = (frame.w + 2 * mx) / scale;
+  let h = (frame.h + 2 * my) / scale;
+
+  x = Math.max(0, x);
+  y = Math.max(0, y);
+  w = Math.min(w, photoW - x);
+  h = Math.min(h, photoH - y);
+  if (w < 50 || h < 30) return null;
+  return { x, y, w, h };
+}
 
 export default function CnicCamera({ side = 'front', onCapture, onCancel }) {
   const cameraRef = useRef(null);
-  const [permission, requestPermission] = useCameraPermissions ? useCameraPermissions() : [null, null];
+  const [permission, requestPermission] = usePermission();
   const [ready, setReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  const [torch, setTorch] = useState(false);
+  const [view, setView] = useState({ w: 0, h: 0 });
+  const [qrRead, setQrRead] = useState(false);
+  const qrRef = useRef(null);            // latest QR payload (back side)
+  const isBack = side === 'back';
 
   useEffect(() => {
     if (permission && !permission.granted && permission.canAskAgain) {
@@ -56,53 +106,58 @@ export default function CnicCamera({ side = 'front', onCapture, onCancel }) {
     }
   }, [permission, requestPermission]);
 
-  // Manual capture only — the user frames the card inside the box and taps the
-  // shutter. (Auto-capture was removed: it fired before the card was lined up,
-  // and behaved differently on iOS vs Android.)
+  const frame = view.w ? frameRect(view.w, view.h) : null;
+
+  // Back side: a QR with at least 13 digits is the CNIC's own QR → keep it and
+  // take the photo automatically.
+  const onBarcode = ({ data }) => {
+    if (qrRef.current || capturing) return;
+    const digits = String(data || '').replace(/\D/g, '');
+    if (digits.length < 13) return;            // not a CNIC QR
+    qrRef.current = String(data);
+    setQrRead(true);
+    setTimeout(() => capture(), 350);          // brief "QR read" feedback first
+  };
+
   const capture = async () => {
-    if (!cameraRef.current || capturing) return;
+    if (!cameraRef.current || capturing || !frame) return;
     setCapturing(true);
     try {
       const photo = await cameraRef.current.takePictureAsync({
-        quality: 0.95,
-        // iOS must PROCESS the frame so the image is written upright; skipping
-        // it leaves an EXIF-rotated file. Android is already upright.
-        skipProcessing: Platform.OS === 'android',
-        // We bake orientation into the pixels below, so raw EXIF is not needed.
+        quality: 1,
+        // Let both platforms process the frame so the file is written upright.
+        skipProcessing: false,
         exif: false,
+        shutterSound: false,
       });
 
-      // NORMALISE before cropping. On iOS, takePictureAsync's reported
-      // width/height (and EXIF orientation) are unreliable, so CropEditor's
-      // pixel math could crop the WRONG region — the backend OCR then reads
-      // background instead of the card and rejects it ("Not a CNIC"). Re-encoding
-      // once here bakes orientation into the pixels and returns dimensions that
-      // actually match the image, so the crop box maps correctly on both
-      // platforms. We cap the long edge to keep detail high but uploads small.
-      let normalised = photo;
+      // Re-encode once: bakes any remaining orientation into the pixels and
+      // returns width/height that match the actual image, so the crop maps
+      // correctly on iOS and Android alike.
+      let shot = { uri: photo.uri, width: photo.width, height: photo.height };
       if (ImageManipulator && photo?.uri) {
         try {
-          const actions = [];
           const longEdge = Math.max(photo.width || 0, photo.height || 0);
-          if (longEdge > 2200) {
-            actions.push(
-              (photo.width || 0) >= (photo.height || 0)
-                ? { resize: { width: 2200 } }
-                : { resize: { height: 2200 } }
-            );
-          }
+          const actions = longEdge > MAX_LONG_EDGE
+            ? [(photo.width || 0) >= (photo.height || 0)
+              ? { resize: { width: MAX_LONG_EDGE } }
+              : { resize: { height: MAX_LONG_EDGE } }]
+            : [];
           const res = await ImageManipulator.manipulateAsync(
             photo.uri, actions,
             { compress: 0.95, format: ImageManipulator.SaveFormat.JPEG }
           );
-          normalised = { uri: res.uri, width: res.width, height: res.height };
+          shot = { uri: res.uri, width: res.width, height: res.height };
         } catch (_) {
-          normalised = photo;   // manipulation failed → fall back to raw capture
+          // keep the raw capture
         }
       }
 
+      shot.suggestedCrop = frameToPhoto(frame, view.w, view.h, shot.width, shot.height);
+      shot.qrData = qrRef.current || null;
       setCapturing(false);
-      onCapture(normalised);  // { uri, width, height } → crop editor
+      setTorch(false);
+      onCapture(shot);   // { uri, width, height, suggestedCrop } → crop editor
     } catch (e) {
       setCapturing(false);
       onCapture(null, e);
@@ -145,116 +200,140 @@ export default function CnicCamera({ side = 'front', onCapture, onCancel }) {
     );
   }
 
-  const label = side === 'front' ? 'Front side of CNIC' : 'Back side of CNIC';
+  const isFront = side === 'front';
+  const title = isFront ? 'Front of CNIC' : 'Back of CNIC';
+  const tip = isFront
+    ? 'The side with your photo, name and CNIC number'
+    : (qrRead ? 'QR code read ✓' : 'The side with the QR code — it is read automatically');
 
   return (
-    <View style={styles.container}>
+    <View
+      style={styles.container}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (width !== view.w || height !== view.h) setView({ w: width, h: height });
+      }}
+    >
       <StatusBar barStyle="light-content" />
       <CameraView
         ref={cameraRef}
         style={StyleSheet.absoluteFill}
         facing="back"
+        autofocus="on"
+        enableTorch={torch}
+        barcodeScannerSettings={isBack ? { barcodeTypes: ['qr'] } : undefined}
+        onBarcodeScanned={isBack && !qrRead ? onBarcode : undefined}
         onCameraReady={() => setReady(true)}
       />
 
-      {/* Darkened surround with a clear rectangular window in the middle */}
-      <View style={styles.overlay} pointerEvents="box-none">
-        <View style={styles.dim} />
-        <View style={styles.middleRow}>
-          <View style={styles.dimSide} />
-          <View style={styles.frame}>
+      {/* Dimmed surround with a clear, card-shaped window */}
+      {frame && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <View style={[styles.dim, { top: 0, left: 0, right: 0, height: frame.y }]} />
+          <View style={[styles.dim, { top: frame.y + frame.h, left: 0, right: 0, bottom: 0 }]} />
+          <View style={[styles.dim, { top: frame.y, left: 0, width: frame.x, height: frame.h }]} />
+          <View style={[styles.dim, { top: frame.y, left: frame.x + frame.w, right: 0, height: frame.h }]} />
+
+          <View style={[styles.frame, { left: frame.x, top: frame.y, width: frame.w, height: frame.h }]}>
             <View style={[styles.corner, styles.tl]} />
             <View style={[styles.corner, styles.tr]} />
             <View style={[styles.corner, styles.bl]} />
             <View style={[styles.corner, styles.br]} />
           </View>
-          <View style={styles.dimSide} />
+
+          {/* Hint above the frame */}
+          <View style={[styles.hintTop, { top: frame.y - 58 }]}>
+            <Text style={[styles.hintTitle, qrRead && styles.hintOk]}>{tip}</Text>
+          </View>
+
+          {/* Tips below the frame */}
+          <View style={[styles.hintBottom, { top: frame.y + frame.h + 18 }]}>
+            <Text style={styles.hint}>Fit the whole card inside the frame</Text>
+            <Text style={styles.hintSub}>Hold the phone flat above the card · good light · no glare</Text>
+          </View>
         </View>
-        <View style={styles.dim} />
-      </View>
+      )}
 
       {/* Header */}
       <View style={styles.header} pointerEvents="box-none">
-        <TouchableOpacity style={styles.closeBtn} onPress={onCancel}>
+        <TouchableOpacity style={styles.iconBtn} onPress={onCancel} disabled={capturing}>
           <Ionicons name="close" size={26} color="#FFF" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{label}</Text>
-        <View style={{ width: 44 }} />
-      </View>
-
-      {/* Hint */}
-      <View style={styles.hintWrap} pointerEvents="none">
-        <Text style={styles.hint}>Line the card up inside the frame</Text>
-        <Text style={styles.hintSub}>
-          Get close, keep it flat, avoid glare — you can crop &amp; rotate next
-        </Text>
+        <Text style={styles.headerTitle}>{title}</Text>
+        <TouchableOpacity style={styles.iconBtn} onPress={() => setTorch((t) => !t)} disabled={capturing}>
+          <Ionicons name={torch ? 'flash' : 'flash-off'} size={22} color={torch ? '#FACC15' : '#FFF'} />
+        </TouchableOpacity>
       </View>
 
       {/* Shutter */}
       <View style={styles.footer}>
         <TouchableOpacity
-          style={[styles.shutter, (!ready || capturing) && styles.shutterDisabled]}
+          style={[styles.shutter, (!ready || capturing || !frame) && styles.shutterDisabled]}
           onPress={capture}
-          disabled={!ready || capturing}
+          disabled={!ready || capturing || !frame}
           activeOpacity={0.85}
         >
           {capturing
             ? <ActivityIndicator color={COLORS.secondary} />
             : <View style={styles.shutterInner} />}
         </TouchableOpacity>
-        <Text style={styles.footerText}>{capturing ? 'Capturing…' : 'Tap the shutter to capture'}</Text>
+        <Text style={styles.footerText}>
+          {capturing ? 'Capturing…' : isBack ? 'Hold steady — or tap to capture' : 'Tap to capture'}
+        </Text>
       </View>
     </View>
   );
 }
 
-const DIM = 'rgba(0,0,0,0.6)';
+const DIM = 'rgba(0,0,0,0.62)';
+const CORNER = 28;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
 
-  overlay: { ...StyleSheet.absoluteFillObject },
-  dim: { flex: 1, backgroundColor: DIM },
-  middleRow: { flexDirection: 'row', height: FRAME_H },
-  dimSide: { flex: 1, backgroundColor: DIM },
+  dim: { position: 'absolute', backgroundColor: DIM },
   frame: {
-    width: FRAME_W, height: FRAME_H,
+    position: 'absolute',
     borderRadius: 14,
-    borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)',
+    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.85)',
   },
-
-  corner: { position: 'absolute', width: 26, height: 26, borderColor: COLORS.primary },
-  tl: { top: -2, left: -2, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 14 },
-  tr: { top: -2, right: -2, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 14 },
-  bl: { bottom: -2, left: -2, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 14 },
-  br: { bottom: -2, right: -2, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 14 },
+  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: COLORS.primary },
+  tl: { top: -3, left: -3, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 14 },
+  tr: { top: -3, right: -3, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 14 },
+  bl: { bottom: -3, left: -3, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 14 },
+  br: { bottom: -3, right: -3, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 14 },
 
   header: {
     position: 'absolute', top: 0, left: 0, right: 0,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 12,
-    paddingTop: STATUS_BAR_HEIGHT + 10,
-    zIndex: 2,
+    paddingTop: STATUS_BAR_HEIGHT + 8,
   },
-  closeBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { color: '#FFF', fontSize: 16, fontWeight: '700' },
+  iconBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  headerTitle: { color: '#FFF', fontSize: 17, fontWeight: '800' },
 
-  hintWrap: {
-    position: 'absolute', left: 0, right: 0,
-    top: (height - FRAME_H) / 2 + FRAME_H + 24,
-    alignItems: 'center', paddingHorizontal: 24,
+  hintTop: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
+  hintTitle: {
+    color: '#FFF', fontSize: 13.5, fontWeight: '700', textAlign: 'center',
+    backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: 20, overflow: 'hidden',
   },
-  hint: { color: '#FFF', fontSize: 15, fontWeight: '700' },
-  hintSub: { color: 'rgba(255,255,255,0.75)', fontSize: 12.5, marginTop: 4, textAlign: 'center' },
+  hintOk: { backgroundColor: 'rgba(16,185,129,0.85)' },
+  hintBottom: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
+  hint: { color: '#FFF', fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  hintSub: { color: 'rgba(255,255,255,0.78)', fontSize: 12.5, marginTop: 5, textAlign: 'center' },
 
-  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, alignItems: 'center', paddingBottom: Platform.OS === 'ios' ? 44 : 30 },
+  footer: {
+    position: 'absolute', bottom: 0, left: 0, right: 0, alignItems: 'center',
+    paddingBottom: BOTTOM_INSET + 24,
+  },
   shutter: {
-    width: 74, height: 74, borderRadius: 37,
+    width: 76, height: 76, borderRadius: 38,
     backgroundColor: '#FFF', borderWidth: 5, borderColor: 'rgba(255,255,255,0.35)',
     justifyContent: 'center', alignItems: 'center',
   },
   shutterDisabled: { opacity: 0.5 },
-  shutterInner: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#FFF' },
+  shutterInner: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#FFF' },
   footerText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, marginTop: 10, fontWeight: '600' },
 
   fallback: { flex: 1, backgroundColor: '#0B1220', alignItems: 'center', justifyContent: 'center', padding: 30 },

@@ -55,7 +55,11 @@ return (
     {/* Top Row */}
     <View style={styles.topBar}>
 
-      <TouchableOpacity onPress={onMenuPress}>
+      <TouchableOpacity
+        onPress={onMenuPress}
+        style={styles.menuButton}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      >
         <Ionicons
           name="menu"
           size={30}
@@ -137,6 +141,13 @@ return (
 }
 
 const styles = StyleSheet.create({
+  menuButton: {
+    width: 44,
+    height: 44,
+    justifyContent: "center",
+    alignItems: "flex-start",
+  },
+
 
 container: {
   marginTop: topPad(40),

@@ -122,7 +122,7 @@ const ContactScreen = ({
     hours: '10:00 AM - 2:00 PM'
   }];
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} translucent backgroundColor="transparent" />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
       
       <LinearGradient colors={[COLORS.primary, COLORS.background, COLORS.background]} start={{
       x: 0,

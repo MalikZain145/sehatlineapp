@@ -516,7 +516,7 @@ const DoctorSettingsScreen = ({
   return <View style={[styles.container, {
     backgroundColor: colors.background
   }]}>
-      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} backgroundColor={isDarkMode ? '#121212' : '#F4F7FC'} />
+      <StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}>
         {/* ─── HEADER - SCROLLABLE (like DoctorPortalScreen) ──────── */}

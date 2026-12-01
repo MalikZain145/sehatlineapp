@@ -65,7 +65,7 @@ export default function PoliciesScreen({
     setOpen(open === i ? null : i);
   };
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.card} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
       <ScreenHeader title="Terms & Policies" onBack={() => navigation.goBack()} />
 
       {loading ? <SkeletonList count={5} /> : <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>

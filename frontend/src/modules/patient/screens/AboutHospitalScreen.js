@@ -48,7 +48,7 @@ const AboutHospitalScreen = ({
       </SafeAreaView>
     </LinearGradient>;
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.primary} translucent={true} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
       
       <LinearGradient colors={[COLORS.primary, COLORS.secondary, COLORS.background]} start={{
       x: 0,

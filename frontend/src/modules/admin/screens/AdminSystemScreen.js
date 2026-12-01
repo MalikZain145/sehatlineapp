@@ -135,7 +135,7 @@ export default function AdminSystemScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={COLORS.background} />
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       {/* Header with sidebar + live dot */}
       <View style={styles.header}>

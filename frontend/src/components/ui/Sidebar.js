@@ -60,30 +60,38 @@ export default function Sidebar({
   const slide = useRef(new Animated.Value(-PANEL_W)).current;
   const fade = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = React.useState(visible);
+  // Mount first, then animate in once the panel is on screen (an animation
+  // started before the view exists may never reach it). JS driver is used so
+  // the panel position always updates on every platform/architecture.
   useEffect(() => {
+    if (visible) setMounted(true);
+  }, [visible]);
+  useEffect(() => {
+    if (!mounted) return;
     if (visible) {
-      setMounted(true);
+      slide.setValue(-PANEL_W);
+      fade.setValue(0);
       Animated.parallel([Animated.timing(slide, {
         toValue: 0,
         duration: 300,
-        useNativeDriver: true
+        useNativeDriver: false
       }), Animated.timing(fade, {
         toValue: 1,
         duration: 300,
-        useNativeDriver: true
+        useNativeDriver: false
       })]).start();
     } else {
       Animated.parallel([Animated.timing(slide, {
         toValue: -PANEL_W,
         duration: 260,
-        useNativeDriver: true
+        useNativeDriver: false
       }), Animated.timing(fade, {
         toValue: 0,
         duration: 260,
-        useNativeDriver: true
+        useNativeDriver: false
       })]).start(() => setMounted(false));
     }
-  }, [visible, slide, fade]);
+  }, [visible, mounted, slide, fade]);
   if (!mounted) return null;
   const go = screen => {
     onClose();

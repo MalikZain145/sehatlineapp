@@ -164,7 +164,7 @@ const DoctorScheduleScreen = ({
   const todayIndex = new Date().getDay();
   const isWorkingDay = todayIndex >= 1 && todayIndex <= 5;
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.background} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} tintColor={COLORS.primary} />}>
         <DoctorHeader title="My Schedule" navigation={navigation} right={

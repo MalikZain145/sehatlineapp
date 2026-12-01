@@ -125,7 +125,7 @@ const WelcomeScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
+      <StatusBar barStyle="dark-content" />
       <LinearGradient
         colors={[COLORS.primary, COLORS.background, COLORS.background]}
         start={{ x: 0, y: 0 }}

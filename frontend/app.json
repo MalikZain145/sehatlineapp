@@ -2,16 +2,11 @@
   "expo": {
     "name": "SehatLine",
     "slug": "sehatline",
-    "version": "5.4.0",
+    "version": "6.0.0",
     "orientation": "portrait",
     "scheme": "sehatline",
     "icon": "./assets/sehatline-icon.png",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/splash-native.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -42,6 +37,15 @@
     },
     "plugins": [
       [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-native.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF",
+          "imageWidth": 220
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "cameraPermission": "SehatLine needs camera access to capture your CNIC for verification."
@@ -68,7 +72,10 @@
         }
       ],
       "expo-font",
-      "expo-updates"
+      "expo-updates",
+      "expo-secure-store",
+      "expo-sharing",
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {

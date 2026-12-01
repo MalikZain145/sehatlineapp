@@ -353,7 +353,7 @@ const AdminNotificationsScreen = ({
   }
   const filteredNotifications = getFilteredNotifications();
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.card} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
 
       <SafeAreaView style={styles.safeArea}>
         {/* ─── HEADER ───────────────────────────────────────────────── */}

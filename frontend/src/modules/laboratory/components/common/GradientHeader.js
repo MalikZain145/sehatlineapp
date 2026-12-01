@@ -19,6 +19,7 @@ export default function GradientHeader({
   title,
   subtitle,
   showBackButton = true,
+  rightAction = null,   // optional element on the right (e.g. an "add" button)
 }) {
   const navigation = useNavigation();
   const { theme } = useTheme();
@@ -55,6 +56,8 @@ export default function GradientHeader({
             </Text>
           )}
         </View>
+
+        {rightAction}
       </View>
     </LinearGradient>
   );

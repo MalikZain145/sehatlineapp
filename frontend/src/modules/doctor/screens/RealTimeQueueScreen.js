@@ -461,7 +461,7 @@ const RealTimeQueueScreen = ({
   const waitingCount = queue.filter(p => p.status === 'Waiting' || p.status === 'Called').length;
   const consultationCount = consultationQueue.length;
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.background} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
 
       <SafeAreaView style={styles.safeArea}>
         {/* ─── HEADER ───────────────────────────────────────────────────── */}

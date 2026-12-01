@@ -1,8 +1,14 @@
-// CNIC real-time detection service.
+// CNIC detection + matching service.
 //
-// GOAL: confirm the captured image is actually a Pakistani CNIC and not a
-// random photo. We run OCR (Tesseract) on the image and score it against
-// known CNIC markers:
+// The PRIMARY path is light: the app reads the card ON THE PHONE (Google ML
+// Kit on Android, Apple Vision on iOS) and sends the recognised text; this
+// service only scores that text (analyzeText) and matches it against what the
+// user typed (matchCnicData). The back side is verified from its QR code
+// (see cnic.controller). Server-side Tesseract OCR (detectCnic) is kept as an
+// OPTIONAL fallback — enable it with CNIC_SERVER_OCR=true on a host with
+// enough memory; it is never loaded otherwise.
+//
+// Text is scored against known CNIC markers:
 //   - a 13-digit identity number, usually formatted 00000-0000000-0
 //   - Pakistani CNIC keywords ("Pakistan", "Identity Card", "National",
 //     "Date of Birth", "Gender", "Father Name", etc.)
@@ -15,9 +21,19 @@
 // so you can tune the acceptance threshold in one place.
 
 const path = require('path');
-const { createWorker } = require('tesseract.js');
-let Jimp = null;
-try { Jimp = require('jimp'); } catch (e) { Jimp = null; } // pure-JS preprocessing
+// Heavy OCR libraries are loaded lazily — only if server OCR is actually used.
+let _tesseract = null;
+function createWorker(...args) {
+  if (!_tesseract) _tesseract = require('tesseract.js');
+  return _tesseract.createWorker(...args);
+}
+let Jimp; // undefined = not loaded yet, null = unavailable
+function loadJimp() {
+  if (Jimp === undefined) {
+    try { Jimp = require('jimp'); } catch (e) { Jimp = null; }
+  }
+  return Jimp;
+}
 
 const { fuzzyIncludes, findCnicNumber, findCnicCandidates, editDistance, countDates, normalizeText, normalizeDigits } = require('./ocr.util');
 
@@ -40,7 +56,7 @@ const SHARPEN_KERNEL = [
 ];
 
 async function preprocess(input, rotateDeg = 0, variant = 'base') {
-  if (!Jimp) return input;
+  if (!loadJimp()) return input;
   const img = await Jimp.read(input);
   const maxSide = Math.max(img.bitmap.width, img.bitmap.height);
   const target = variant === 'base' ? 1600 : 2200;

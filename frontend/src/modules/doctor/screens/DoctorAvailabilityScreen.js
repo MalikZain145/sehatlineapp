@@ -195,7 +195,7 @@ const DoctorAvailabilityScreen = ({
       </TouchableOpacity>
     </Modal>;
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.background} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
 
       <SafeAreaView style={styles.safeArea}>
         {/* ─── HEADER ───────────────────────────────────────────────────── */}

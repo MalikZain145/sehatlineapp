@@ -175,7 +175,7 @@ const PrescriptionTemplatesScreen = ({
     return icons[category] || 'medical-outline';
   };
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.background} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
 
       <SafeAreaView style={styles.safeArea}>
         {/* ─── HEADER ───────────────────────────────────────────────────── */}

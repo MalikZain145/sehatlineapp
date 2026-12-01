@@ -1,32 +1,36 @@
 // CNIC verification controller.
 //
-// The app captures each side of the CNIC with the in-app camera, crops it to
-// the card, and POSTs it here (multipart: "image", "side", plus the details the
-// user typed: cnic, name, dob, cdaCard). For each side we:
-//   1) confirm the image really is a CNIC (OCR — see services/cnic.service.js)
-//   2) FRONT: match the CNIC number, name and date of birth on the card against
-//      what the user typed
-//   3) BACK:  match the CNIC number printed on the back (when it can be read)
-//   4) block a CNIC / CDA card that is already registered
+// The app captures each side of the CNIC with the in-app camera and POSTs it
+// here (multipart: "image", "side", plus the details the user typed: cnic,
+// name, dob, cdaCard). Verification is designed to be LIGHT on the server so
+// it works on Vercel/Render free tiers and the same on iOS and Android:
+//
+//   • BACK  — the QR code on the back of the CNIC is scanned in the app with
+//             the camera ("qrData"). It contains the CNIC number in plain
+//             digits (smart card: 12-digit card serial + 13-digit CNIC + 1),
+//             so the typed number is checked EXACTLY — no OCR involved.
+//   • FRONT — the phone reads the card text on-device (Google ML Kit on
+//             Android, Apple Vision on iOS) and sends it as "ocrText". Here we
+//             confirm it is a CNIC and match the number, name and date of
+//             birth (services/cnic.service.js → analyzeText / matchCnicData).
+//   • Duplicate CNIC / CDA card numbers are blocked either way.
+//
+// If the phone cannot read the text (e.g. Expo Go, where native OCR is not
+// available) the side is saved for MANUAL REVIEW instead of blocking the user.
+// Optional: CNIC_SERVER_OCR=true runs Tesseract on the server as a fallback.
 //
 // Outcomes returned to the app:
 //   • 200 verified        — the card passed every check
-//   • 200 review          — OCR could not confirm the card (unclear photo after
-//                           retries, or the hosted OCR ran out of time). The
-//                           user may continue; the account is flagged for a
-//                           manual check instead of being blocked.
+//   • 200 review          — could not be confirmed automatically; account
+//                           flagged for a manual check
 //   • 422 NOT_A_CNIC      — the photo is not a CNIC
 //   • 422 UNCLEAR         — the card could not be read clearly → retake
 //   • 422 MISMATCH        — the card clearly shows different details
 //   • 409 ALREADY_REGISTERED
-//
-// Manual review is only offered when the app says the user has already retried
-// (`allowReview=true`) or when OCR itself could not run. A clear mismatch is
-// never sent to review.
 
 const path = require('path');
 const fs = require('fs');
-const { detectCnic, matchCnicData } = require('../../../services/cnic.service');
+const { detectCnic, analyzeText, matchCnicData } = require('../../../services/cnic.service');
 const { findCnicCandidates } = require('../../../services/ocr.util');
 const User = require('../models/User');
 const logger = require('../../../utils/logger');
@@ -38,9 +42,24 @@ const { signCnicToken } = require('../../../utils/cnicToken');
 // /uploads and its path is the proof.
 const SERVERLESS = !!(process.env.VERCEL || process.env.NOW_REGION || process.env.AWS_REGION);
 
-// OCR verification is ON by default. Set CNIC_STRICT_VERIFY=false to fall back
-// to accept-any-image mode (duplicate checks still run).
+// Verification is ON by default. Set CNIC_STRICT_VERIFY=false to fall back to
+// accept-any-image mode (duplicate checks still run).
 const STRICT_VERIFY = String(process.env.CNIC_STRICT_VERIFY || 'true').toLowerCase() !== 'false';
+// Server-side Tesseract OCR fallback (heavy) — off by default.
+const SERVER_OCR = String(process.env.CNIC_SERVER_OCR || 'false').toLowerCase() === 'true';
+
+// Read the CNIC number from the back-side QR payload.
+//   → { cnic: '6110180786473' | '', containsTyped: boolean }
+function readQr(qrData, typedCnic) {
+  const digits = String(qrData || '').replace(/\D/g, '');
+  const typed = String(typedCnic || '').replace(/\D/g, '');
+  if (!digits) return { cnic: '', containsTyped: false };
+  if (typed.length === 13 && digits.includes(typed)) return { cnic: typed, containsTyped: true };
+  // Smart-card layout: 12-digit card serial, then the 13-digit CNIC.
+  if (digits.length >= 25) return { cnic: digits.slice(12, 25), containsTyped: false };
+  if (digits.length === 13) return { cnic: digits, containsTyped: false };
+  return { cnic: '', containsTyped: false };
+}
 
 // Prefix marking a locally stored image that was accepted for manual review.
 const REVIEW_PREFIX = 'review-';
@@ -147,6 +166,91 @@ function checkBackNumber(rawText, typedCnic) {
   return far.length && far.length === cleanReads.length ? 'mismatch' : 'ok';
 }
 
+// FRONT: match the text read on the phone (or, optionally, by server OCR).
+async function verifyFront(req, res, allowReview) {
+  let text = String(req.body.ocrText || '');
+  let verdict = null;
+
+  if (text.trim()) {
+    verdict = analyzeText(text, 'front');
+  } else if (SERVER_OCR) {
+    verdict = await detectCnic(req.file.path, 'front', { expectedCnic: req.body.cnic });
+    if (verdict.degraded) return accept(req, res, 'front', { review: true, reason: 'server OCR timed out' });
+    text = verdict.rawText || '';
+  } else {
+    // No text from the phone (e.g. Expo Go) — keep the photo for a manual check.
+    return accept(req, res, 'front', { review: true, reason: 'no on-device text recognition' });
+  }
+
+  if (!verdict.isCnic) {
+    logger.warn(`CNIC rejected (front) confidence=${verdict.confidence} signals=${JSON.stringify(verdict.signals)}`);
+    const sawText = (verdict.signals?.wordCount || 0) >= 4;
+    if (allowReview && sawText) return accept(req, res, 'front', { review: true, reason: 'not recognised after retries' });
+    return reject(req, res, 422, 'NOT_A_CNIC', notACnicMessage(verdict, 'front'), {
+      verdict: { isCnic: false, confidence: verdict.confidence },
+    });
+  }
+
+  const match = matchCnicData(text, {
+    cnic: req.body.cnic || '',
+    name: req.body.name || '',
+    dob: req.body.dob || '',
+  });
+  logger.info(
+    `CNIC match -> cnic:${match.fields.cnic} name:${match.fields.name} dob:${match.fields.dob} ` +
+    `code:${match.code || 'OK'} (read cnic=${match.extracted.cnic || 'none'})`
+  );
+
+  if (!match.match) {
+    if (match.code === 'MISMATCH') return reject(req, res, 422, 'MISMATCH', match.message, { fields: match.fields });
+    if (allowReview) return accept(req, res, 'front', { review: true, reason: match.message });
+    return reject(req, res, 422, 'UNCLEAR', match.message, { fields: match.fields });
+  }
+
+  // The card matches; also check the number READ from it isn't registered.
+  if (await rejectIfRegistered(req, res, match.extracted.cnic || '')) return undefined;
+  return accept(req, res, 'front', { confidence: verdict.confidence });
+}
+
+// BACK: verify the CNIC number from the QR code (exact, no OCR).
+async function verifyBack(req, res, allowReview) {
+  const qrData = String(req.body.qrData || '');
+  const typed = String(req.body.cnic || '').replace(/\D/g, '');
+
+  if (qrData) {
+    const qr = readQr(qrData, typed);
+    if (qr.containsTyped) {
+      if (await rejectIfRegistered(req, res, qr.cnic)) return undefined;
+      logger.success('CNIC back verified from QR code');
+      return accept(req, res, 'back', { confidence: 100 });
+    }
+    if (qr.cnic && typed.length === 13) {
+      return reject(req, res, 422, 'MISMATCH',
+        'The QR code on this card has a different CNIC number from the one you entered. Please check your CNIC number, or capture your own card.');
+    }
+    // A QR we cannot interpret (e.g. a newer card format) — fall through.
+  }
+
+  if (SERVER_OCR) {
+    const verdict = await detectCnic(req.file.path, 'back', { expectedCnic: typed });
+    if (verdict.degraded) return accept(req, res, 'back', { review: true, reason: 'server OCR timed out' });
+    if (!verdict.isCnic) {
+      if (allowReview) return accept(req, res, 'back', { review: true, reason: 'not recognised after retries' });
+      return reject(req, res, 422, 'NOT_A_CNIC', notACnicMessage(verdict, 'back'));
+    }
+    if (checkBackNumber(verdict.rawText, typed) === 'mismatch') {
+      return reject(req, res, 422, 'MISMATCH',
+        'The CNIC number on the back does not match your card. Please capture the back of the same CNIC.');
+    }
+    return accept(req, res, 'back', { confidence: verdict.confidence });
+  }
+
+  // QR not read: ask for a retake first; after retries keep it for review.
+  if (allowReview) return accept(req, res, 'back', { review: true, reason: 'QR code not read' });
+  return reject(req, res, 422, 'UNCLEAR',
+    'The QR code on the back could not be read. Hold the card flat in good light so the QR code is sharp, and try again.');
+}
+
 // POST /api/auth/cnic/verify
 async function verifyCnic(req, res, next) {
   try {
@@ -158,62 +262,14 @@ async function verifyCnic(req, res, next) {
     const allowReview = String(req.body.allowReview || '').toLowerCase() === 'true';
     logger.info(`CNIC verify requested (${side}${allowReview ? ', review allowed' : ''}) from ${req.clientIp}`);
 
-    if (side === 'front' && await rejectIfRegistered(req, res)) return;
+    if (await rejectIfRegistered(req, res)) return;
 
     if (!STRICT_VERIFY) return accept(req, res, side, { confidence: 0 });
 
-    const verdict = await detectCnic(req.file.path, side, { expectedCnic: req.body.cnic });
-
-    // OCR could not run in time (hosted backend) — never block a real user on
-    // an infrastructure limit; continue under manual review.
-    if (verdict.degraded) {
-      return accept(req, res, side, { review: true, reason: 'OCR timed out' });
-    }
-
-    if (!verdict.isCnic) {
-      logger.warn(`CNIC rejected (${side}) confidence=${verdict.confidence} signals=${JSON.stringify(verdict.signals)}`);
-      // Some text was read but not enough to be sure — after retries, review.
-      const sawText = (verdict.signals?.wordCount || 0) >= 4;
-      if (allowReview && sawText) {
-        return accept(req, res, side, { review: true, reason: 'not recognised after retries' });
-      }
-      return reject(req, res, 422, 'NOT_A_CNIC', notACnicMessage(verdict, side), {
-        verdict: { isCnic: false, confidence: verdict.confidence },
-      });
-    }
-
-    if (side === 'front') {
-      const match = matchCnicData(verdict.rawText, {
-        cnic: req.body.cnic || '',
-        name: req.body.name || '',
-        dob: req.body.dob || '',
-      });
-      logger.info(
-        `CNIC match -> cnic:${match.fields.cnic} name:${match.fields.name} dob:${match.fields.dob} ` +
-        `code:${match.code || 'OK'} (read cnic=${match.extracted.cnic || 'none'})`
-      );
-
-      if (!match.match) {
-        if (match.code === 'MISMATCH') {
-          return reject(req, res, 422, 'MISMATCH', match.message, { fields: match.fields });
-        }
-        if (allowReview) {
-          return accept(req, res, side, { review: true, reason: match.message });
-        }
-        return reject(req, res, 422, 'UNCLEAR', match.message, { fields: match.fields });
-      }
-
-      // The card matches; also check the number READ from it isn't registered.
-      if (await rejectIfRegistered(req, res, match.extracted.cnic || '')) return;
-      return accept(req, res, side, { confidence: verdict.confidence });
-    }
-
-    // Back side
-    if (checkBackNumber(verdict.rawText, req.body.cnic) === 'mismatch') {
-      return reject(req, res, 422, 'MISMATCH',
-        'The CNIC number on the back does not match your card. Please capture the back of the same CNIC.');
-    }
-    return accept(req, res, side, { confidence: verdict.confidence });
+    // Awaited so any error inside reaches the error handler below.
+    if (side === 'back') await verifyBack(req, res, allowReview);
+    else await verifyFront(req, res, allowReview);
+    return undefined;
   } catch (err) {
     next(err);
   }

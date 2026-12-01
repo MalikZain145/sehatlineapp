@@ -114,7 +114,7 @@ const AppointmentDetailScreen = ({
 
   // ── Render ────────────────────────────────────────────────────────────────
   return <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} translucent backgroundColor="transparent" />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
       <LinearGradient colors={[COLORS.primary + '08', COLORS.background, COLORS.background]} style={StyleSheet.absoluteFill} />
 
       {/* Header */}

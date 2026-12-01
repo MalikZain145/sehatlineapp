@@ -136,7 +136,7 @@ export default function SettingsScreen({
     return <View style={styles.container}><SkeletonList count={6} topInset /></View>;
   }
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.card} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
 
       <ScreenHeader title="Settings" onBack={() => navigation.goBack()} />
 

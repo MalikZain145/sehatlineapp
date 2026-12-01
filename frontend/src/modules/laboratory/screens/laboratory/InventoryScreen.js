@@ -11,7 +11,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../Theme/themeContext";
 import { useLaboratory } from "../../context/LaboratoryContext";
-import { topPad } from '../../../../utils/safeArea';
+import GradientHeader from "../../components/common/GradientHeader";
 import { BOTTOM_SPACE } from '../../../../utils/bottomInset';
 
 export default function InventoryScreen({ navigation }) {
@@ -256,63 +256,19 @@ export default function InventoryScreen({ navigation }) {
       {/* HEADER */}
       {/* ================================================= */}
 
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons
-            name="arrow-back"
-            size={24}
-            color={colors.text}
-          />
-        </TouchableOpacity>
-
-        <View style={styles.headerText}>
-          <Text
-            style={[
-              styles.title,
-              {
-                color: colors.text,
-              },
-            ]}
+      <GradientHeader
+        title="Inventory"
+        subtitle="Laboratory supplies and stock"
+        rightAction={
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => navigation.navigate("AddInventory")}
+            style={styles.addButton}
           >
-            Inventory
-          </Text>
-
-          <Text
-            style={[
-              styles.subtitle,
-              {
-                color: colors.textSecondary,
-              },
-            ]}
-          >
-            Laboratory supplies and stock
-          </Text>
-        </View>
-
-        {/* ADD */}
-
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() =>
-            navigation.navigate("AddInventory")
-          }
-          style={[
-            styles.addButton,
-            {
-              backgroundColor: colors.primary,
-            },
-          ]}
-        >
-          <Ionicons
-            name="add"
-            size={27}
-            color="#FFFFFF"
-          />
-        </TouchableOpacity>
-      </View>
+            <Ionicons name="add" size={28} color={colors.primary} />
+          </TouchableOpacity>
+        }
+      />
 
       {/* ================================================= */}
       {/* SEARCH */}
@@ -453,46 +409,24 @@ const styles = StyleSheet.create({
     paddingBottom: BOTTOM_SPACE
   },
 
-  header: {
-    minHeight: topPad(105),
-    paddingHorizontal: 18,
-    paddingTop: topPad(45),
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
-  backButton: {
-    width: 42,
-    height: 42,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  headerText: {
-    flex: 1,
-    marginLeft: 8,
-  },
-
-  title: {
-    fontSize: 23,
-    fontWeight: "800",
-  },
-
-  subtitle: {
-    fontSize: 12,
-    marginTop: 4,
-  },
 
   addButton: {
-    width: 43,
-    height: 43,
-    borderRadius: 22,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: "#FFFFFF",
     justifyContent: "center",
     alignItems: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
   },
 
   searchContainer: {
     height: 50,
+    marginTop: 18,
     marginHorizontal: 18,
     borderRadius: 14,
     borderWidth: 1,

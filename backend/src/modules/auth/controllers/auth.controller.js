@@ -89,19 +89,23 @@ async function signup(req, res, next) {
       }
     };
 
-    const imagesValid = isVerifiedImage(cnicFrontImage, 'front') && isVerifiedImage(cnicBackImage, 'back');
+    // The app scans the BACK of the CNIC (its QR code carries the CNIC number).
+    // A front photo is optional; if one is sent it must be a verified one too.
+    const imagesValid = isVerifiedImage(cnicBackImage, 'back') &&
+      (!cnicFrontImage || isVerifiedImage(cnicFrontImage, 'front'));
     // A side that OCR could not confirm was accepted for MANUAL REVIEW; its
     // proof carries a review mark (signed token, or a "review-" file name).
     const needsReview = (p) => cnicTokenNeedsReview(p) || path.basename(String(p)).startsWith('review-');
-    const reviewRequired = imagesValid && (needsReview(cnicFrontImage) || needsReview(cnicBackImage));
+    const reviewRequired = imagesValid &&
+      ((cnicFrontImage && needsReview(cnicFrontImage)) || needsReview(cnicBackImage));
     const cnicVerified = imagesValid && !reviewRequired;
 
-    // Both CNIC photos are required (captured + checked in the app). Set
-    // CNIC_REQUIRE_IMAGES=false to make them optional again.
+    // The scanned back of the CNIC is required (captured + checked in the app).
+    // Set CNIC_REQUIRE_IMAGES=false to make it optional again.
     const requireImages = String(process.env.CNIC_REQUIRE_IMAGES || 'true').toLowerCase() !== 'false';
     if (requireImages && !imagesValid) {
       logger.warn(`Signup rejected — CNIC not verified (${email})`);
-      return fail(res, 422, 'Please capture and verify both sides of your CNIC before creating an account.', 'CNIC_NOT_VERIFIED');
+      return fail(res, 422, 'Please scan the back side of your CNIC before creating an account.', 'CNIC_NOT_VERIFIED');
     }
     const user = await User.create({
       name,
@@ -114,7 +118,7 @@ async function signup(req, res, next) {
       dob: dob || '',
       address: address || '',
       // Only keep image refs that WE issued (never store arbitrary strings).
-      cnicFrontImage: imagesValid ? cnicFrontImage : '',
+      cnicFrontImage: imagesValid ? (cnicFrontImage || '') : '',
       cnicBackImage: imagesValid ? cnicBackImage : '',
       cnicVerified,
       cnicReviewRequired: reviewRequired,

@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -13,7 +12,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../Theme/themeContext";
 import { useLaboratory } from "../../context/LaboratoryContext";
 import GradientHeader from "../../components/common/GradientHeader";
-import { labAlert } from "../../components/common/LabAlert";
 import { topPad } from '../../../../utils/safeArea';
 import { BOTTOM_SPACE } from '../../../../utils/bottomInset';
 
@@ -21,10 +19,7 @@ export default function TestDetailsScreen({ route, navigation }) {
   const { theme } = useTheme();
   const colors = theme.colors;
 
-  const {
-    queuePatients,
-    completePatient,
-  } = useLaboratory();
+  const { queuePatients } = useLaboratory();
 
   const patientId = route?.params?.patientId;
 
@@ -80,21 +75,6 @@ export default function TestDetailsScreen({ route, navigation }) {
       </View>
     );
   }
-
-  const markCompleted = () => {
-    completePatient(patient.id);
-
-    labAlert(
-      "Report Completed",
-      `${patient.patientName}'s laboratory report has been completed.`,
-      [
-        {
-          text: "OK",
-          onPress: () => navigation.goBack(),
-        },
-      ]
-    );
-  };
 
   const statusColor = {
     Waiting: colors.warning,
@@ -240,67 +220,41 @@ export default function TestDetailsScreen({ route, navigation }) {
 
         {/* UPLOAD LABORATORY REPORT */}
 
-<TouchableOpacity
-  activeOpacity={0.8}
-  onPress={() => {
-    navigation.navigate("UploadReport", {
-      patientId: patient.id,
-    });
-  }}
-  style={[
-    styles.uploadButton,
-    {
-      backgroundColor: colors.primary,
-    },
-  ]}
->
-  <Ionicons
-    name="cloud-upload-outline"
-    size={19}
-    color={colors.white}
-  />
-
-  <Text
-    style={[
-      styles.uploadButtonText,
-      {
-        color: colors.white,
-      },
-    ]}
-  >
-    Upload Laboratory Report
-  </Text>
-</TouchableOpacity>
-
-        {/* MARK COMPLETED */}
-
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={markCompleted}
+          onPress={() => {
+            navigation.navigate("UploadReport", {
+              patientId: patient.id,
+            });
+          }}
           style={[
-            styles.completeButton,
+            styles.uploadButton,
             {
-              backgroundColor: colors.success,
+              backgroundColor: colors.primary,
             },
           ]}
         >
           <Ionicons
-            name="checkmark-circle-outline"
-            size={20}
+            name="cloud-upload-outline"
+            size={19}
             color={colors.white}
           />
 
           <Text
             style={[
-              styles.completeText,
+              styles.uploadButtonText,
               {
                 color: colors.white,
               },
             ]}
           >
-            Mark Report Completed
+            Upload Laboratory Report
           </Text>
         </TouchableOpacity>
+
+        <Text style={[styles.autoCompleteNote, { color: colors.textSecondary }]}>
+          Uploading the report marks this test as completed automatically.
+        </Text>
       </ScrollView>
     </View>
   );
@@ -484,6 +438,13 @@ const styles = StyleSheet.create({
   gap: 8,
 },
 
+autoCompleteNote: {
+  fontSize: 12,
+  textAlign: "center",
+  marginTop: 10,
+  marginHorizontal: 24,
+},
+
 uploadButtonText: {
   fontSize: 14,
   fontWeight: "800",
@@ -495,21 +456,6 @@ uploadButtonText: {
     marginTop: 3,
   },
 
-  completeButton: {
-    height: 52,
-    marginHorizontal: 18,
-    marginTop: 20,
-    borderRadius: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-
-  completeText: {
-    fontSize: 14,
-    fontWeight: "800",
-  },
 
   errorContainer: {
     flex: 1,

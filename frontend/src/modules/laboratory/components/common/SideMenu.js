@@ -69,10 +69,13 @@ export default function SideMenu({ visible, onClose }) {
   const translateX = useRef(new Animated.Value(-drawerWidth)).current;
 
   useEffect(() => {
+    // Start from the closed position, then slide in. The JS driver is used
+    // so the panel position always updates on every platform/architecture.
+    if (visible) translateX.setValue(-drawerWidth);
     Animated.timing(translateX, {
       toValue: visible ? 0 : -drawerWidth,
       duration: 260,
-      useNativeDriver: true,
+      useNativeDriver: false,
     }).start();
   }, [visible, translateX]);
 

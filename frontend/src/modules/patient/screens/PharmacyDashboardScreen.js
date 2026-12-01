@@ -1316,7 +1316,7 @@ const LabDashboardScreen = ({
   }
   return <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
       <View style={styles.container}>
-        <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} translucent backgroundColor="transparent" />
+        <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
         
         <LinearGradient colors={[COLORS.primary, COLORS.secondary]} start={{
         x: 0,

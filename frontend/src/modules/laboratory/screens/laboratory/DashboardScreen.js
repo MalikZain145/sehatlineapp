@@ -82,7 +82,12 @@ export default function DashboardScreen() {
 <View style={styles.appHeader}>
   {/* Top row: menu (left) + bell (right) — plain teal icons, no box */}
   <View style={styles.appHeaderTopBar}>
-    <TouchableOpacity activeOpacity={0.7} onPress={() => setMenuVisible(true)}>
+    <TouchableOpacity
+      activeOpacity={0.7}
+      onPress={() => setMenuVisible(true)}
+      style={styles.menuBtn}
+      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+    >
       <Ionicons name="menu" size={30} color={colors.primary} />
     </TouchableOpacity>
 
@@ -1123,6 +1128,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingBottom: BOTTOM_SPACE
+  },
+
+  menuBtn: {
+    width: 44,
+    height: 44,
+    justifyContent: "center",
+    alignItems: "flex-start",
   },
 
   content: {

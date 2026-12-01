@@ -1299,7 +1299,7 @@ const CallNextPatientScreen = ({
   // ─── EMPTY STATE ──────────────────────────────────────────────────
   if (!patient) {
     return <View style={styles.container}>
-        <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.background} />
+        <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
         <SafeAreaView style={styles.safeArea}>
           <View style={styles.emptyCard}>
             <Ionicons name="people-outline" size={wp(15)} color={COLORS.textLight} />
@@ -1317,7 +1317,7 @@ const CallNextPatientScreen = ({
 
   // ─── MAIN RENDER ────────────────────────────────────────────────────
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.background} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
 
       {renderHeader()}
       <KeyboardAvoidingView style={{

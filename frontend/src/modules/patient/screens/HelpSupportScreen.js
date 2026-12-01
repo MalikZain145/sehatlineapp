@@ -62,7 +62,7 @@ export default function HelpSupportScreen({
   const dial = number => Linking.openURL(`tel:${number}`).catch(() => {});
   const mail = () => Linking.openURL(`mailto:${HOSPITAL.email}?subject=SehatLine%20Support`).catch(() => {});
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.card} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
       <ScreenHeader title="Help & Support" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>

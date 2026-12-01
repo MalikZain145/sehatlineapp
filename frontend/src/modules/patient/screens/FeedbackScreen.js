@@ -85,7 +85,7 @@ export default function FeedbackScreen({
     }
   };
   return <View style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} backgroundColor={COLORS.card} />
+      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
       <ScreenHeader title="Send Feedback" onBack={() => navigation.goBack()} />
 
       <KeyboardAvoidingView style={{
