@@ -17,8 +17,9 @@ import Constants from 'expo-constants';
 import { Platform, NativeModules } from 'react-native';
 
 // ---- Production (hosted) backend, used only when USE_PRODUCTION = true ----
-// Live backend hosted on Vercel. The shipped APK talks to this URL.
-const PRODUCTION_API_URL = 'https://sehatlineapp-arfk.vercel.app';
+// Live backend hosted on Render (non-serverless — real OCR CNIC verification
+// runs here without a function time limit). The shipped APK talks to this URL.
+const PRODUCTION_API_URL = 'https://sehatline-backend.onrender.com';
 // TRUE = the app uses the hosted backend above (for the APK / demo).
 // FALSE = the app auto-detects the LAN IP of the PC running the backend
 //         (the same PC Expo/Metro is served from) — the dev default for

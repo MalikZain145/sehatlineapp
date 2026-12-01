@@ -96,6 +96,31 @@ export async function clearApiCache() {
 const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 const isNetErr = (e) => e && (e.code === 'NETWORK' || e.code === 'TIMEOUT');
 
+// Minimal fetch-like request over XMLHttpRequest (React Native networking),
+// used for multipart uploads. Resolves to { status, json() } like fetch;
+// rejects with a TypeError on network failure and an AbortError on abort.
+function xhrRequest(url, { method, headers, body, signal }) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    Object.entries(headers || {}).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    xhr.onload = () => {
+      const text = xhr.responseText || '';
+      resolve({ status: xhr.status, ok: xhr.status >= 200 && xhr.status < 300, json: async () => JSON.parse(text) });
+    };
+    xhr.onerror = () => reject(new TypeError('Network request failed'));
+    xhr.ontimeout = () => reject(new TypeError('Network request timed out'));
+    if (signal) {
+      if (signal.aborted) { reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })); return; }
+      signal.addEventListener('abort', () => {
+        xhr.abort();
+        reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+      });
+    }
+    xhr.send(body);
+  });
+}
+
 // Raw HTTP call (no cache / outbox).
 async function rawRequest(path, { method = 'GET', body, headers = {}, isForm = false, idemKey, timeoutMs } = {}) {
   const token = await getToken();
@@ -109,18 +134,26 @@ async function rawRequest(path, { method = 'GET', body, headers = {}, isForm = f
 
   let res;
   // Abort the request if it takes too long, so the UI never gets stuck.
-  const limit = timeoutMs || (isForm ? 60000 : 20000);
+  // Timeouts are generous because the Render free backend spins down after
+  // ~15 min idle and the first request wakes it (cold start ~30-50s).
+  const limit = timeoutMs || (isForm ? 90000 : 60000);
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), limit);
   const t0 = Date.now();
 
   try {
-    res = await fetch(`${getApiBaseUrl()}${path}`, {
-      method,
-      headers: finalHeaders,
-      body: isForm ? body : body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
+    const url = `${getApiBaseUrl()}${path}`;
+    res = isForm
+      // File uploads go through XMLHttpRequest: React Native's FormData file
+      // parts ({ uri, name, type }) are not supported by expo/fetch, which is
+      // the global fetch from Expo SDK 56 on.
+      ? await xhrRequest(url, { method, headers: finalHeaders, body, signal: controller.signal })
+      : await fetch(url, {
+        method,
+        headers: finalHeaders,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
     clearTimeout(timeoutId);
   } catch (networkErr) {
     clearTimeout(timeoutId);
