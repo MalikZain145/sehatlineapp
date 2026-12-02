@@ -1,10 +1,11 @@
+// Sidebar — the patient drawer. Slides in from the LEFT inside the shared
+// DrawerModal (native modal: always on top, Android back button closes it,
+// race-free open/close). Fully controlled via `visible` + `onClose`.
 import { useTheme } from "../../context/ThemeContext";
-// Sidebar — animated drawer that slides in from the LEFT with a fade, and
-// fades out when closing. Glassmorphism panel with the app's brand gradient
-// header. Fully controlled via `visible` + `onClose`.
 
-import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions, Image, ScrollView, Platform, StatusBar } from 'react-native';
+import React from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Dimensions, Image, ScrollView, Platform } from 'react-native';
+import DrawerModal from './DrawerModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigationState } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -57,42 +58,6 @@ export default function Sidebar({
   } = useTheme();
   const styles = makeStyles(COLORS, isDark);
   const currentRoute = useNavigationState(s => s?.routes?.[s.index]?.name);
-  const slide = useRef(new Animated.Value(-PANEL_W)).current;
-  const fade = useRef(new Animated.Value(0)).current;
-  const [mounted, setMounted] = React.useState(visible);
-  // Mount first, then animate in once the panel is on screen (an animation
-  // started before the view exists may never reach it). JS driver is used so
-  // the panel position always updates on every platform/architecture.
-  useEffect(() => {
-    if (visible) setMounted(true);
-  }, [visible]);
-  useEffect(() => {
-    if (!mounted) return;
-    if (visible) {
-      slide.setValue(-PANEL_W);
-      fade.setValue(0);
-      Animated.parallel([Animated.timing(slide, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: false
-      }), Animated.timing(fade, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: false
-      })]).start();
-    } else {
-      Animated.parallel([Animated.timing(slide, {
-        toValue: -PANEL_W,
-        duration: 260,
-        useNativeDriver: false
-      }), Animated.timing(fade, {
-        toValue: 0,
-        duration: 260,
-        useNativeDriver: false
-      })]).start(() => setMounted(false));
-    }
-  }, [visible, mounted, slide, fade]);
-  if (!mounted) return null;
   const go = screen => {
     onClose();
     if (screen !== 'HomeScreen') {
@@ -100,21 +65,7 @@ export default function Sidebar({
     }
   };
   const firstName = (user?.name || 'Patient').trim().split(/\s+/)[0];
-  return <View style={styles.overlay} pointerEvents="box-none">
-      {/* Backdrop */}
-      <Animated.View style={[styles.backdrop, {
-      opacity: fade
-    }]}>
-        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
-      </Animated.View>
-
-      {/* Panel */}
-      <Animated.View style={[styles.panel, {
-      transform: [{
-        translateX: slide
-      }],
-      opacity: fade
-    }]}>
+  return <DrawerModal visible={visible} onClose={onClose} width={PANEL_W} panelStyle={styles.panel}>
         <LinearGradient colors={[COLORS.secondary, COLORS.primary]} style={styles.header}>
           <View style={styles.avatarWrap}>
             {user?.profilePic ? <Image source={{
@@ -159,25 +110,10 @@ export default function Sidebar({
           </Text>
           <Text style={styles.footerSub}>CDA Hospital, Islamabad</Text>
         </View>
-      </Animated.View>
-    </View>;
+    </DrawerModal>;
 }
 const makeStyles = (COLORS, isDark = false) => StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 1000,
-    elevation: 1000
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(3,4,94,0.45)'
-  },
   panel: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    width: PANEL_W,
     backgroundColor: COLORS.card,
     ...Platform.select({
       ios: {

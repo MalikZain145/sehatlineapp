@@ -1,3 +1,7 @@
+// AddInventoryScreen — add a new laboratory stock item.
+// Same gradient header as the Inventory screen, a full-screen form split into
+// sections, and a fixed "Add Inventory" button at the bottom.
+
 import React, { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -8,20 +12,20 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
-  Alert,
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../Theme/themeContext";
 import { useLaboratory } from "../../context/LaboratoryContext";
 import { labAlert } from "../../components/common/LabAlert";
-import { topPad } from '../../../../utils/safeArea';
-import { BOTTOM_SPACE } from '../../../../utils/bottomInset';
+import GradientHeader from "../../components/common/GradientHeader";
+import { BOTTOM_INSET } from "../../../../utils/bottomInset";
 
 export default function AddInventoryScreen({ navigation }) {
   const { theme } = useTheme();
   const colors = theme.colors;
-const { addInventoryItem } = useLaboratory();
+  const { addInventoryItem } = useLaboratory();
+
   const [itemName, setItemName] = useState("");
   const [category, setCategory] = useState("");
   const [cartons, setCartons] = useState("");
@@ -32,110 +36,44 @@ const { addInventoryItem } = useLaboratory();
 
   // Total stock = cartons × units per carton.
   const totalUnits = (Number(cartons) || 0) * (Number(unitsPerCarton) || 0);
+  const digits = (setter) => (t) => setter(t.replace(/[^0-9]/g, ""));
 
   const handleAddInventory = () => {
-    if (
-      !itemName ||
-      !category ||
-      !cartons ||
-      !unitsPerCarton ||
-      !unit ||
-      !minimumStock ||
-      !expiryDate
-    ) {
-      labAlert(
-        "Missing Information",
-        "Please fill in all fields (including cartons and units per carton)."
-      );
+    if (!itemName || !category || !cartons || !unitsPerCarton || !unit || !minimumStock || !expiryDate) {
+      labAlert("Missing Information", "Please fill in all fields (including cartons and units per carton).");
       return;
     }
-addInventoryItem({
-  name: itemName,
-  category: category,
-  cartons: Number(cartons),
-  unitsPerCarton: Number(unitsPerCarton),
-  quantity: totalUnits,
-  unit: unit,
-  minimumStock: Number(minimumStock),
-  expiryDate: expiryDate,
-});
-    labAlert(
-      "Inventory Added",
-      `${itemName} has been added to inventory.`,
-      [
-        {
-          text: "OK",
-          onPress: () => navigation.goBack(),
-        },
-      ]
-    );
+    addInventoryItem({
+      name: itemName.trim(),
+      category: category.trim(),
+      cartons: Number(cartons),
+      unitsPerCarton: Number(unitsPerCarton),
+      quantity: totalUnits,
+      unit: unit.trim(),
+      minimumStock: Number(minimumStock),
+      expiryDate: expiryDate.trim(),
+    });
+    labAlert("Inventory Added", `${itemName.trim()} has been added to inventory.`, [
+      { text: "OK", onPress: () => navigation.goBack() },
+    ]);
   };
 
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: colors.background,
-        },
-      ]}
-    >
-      {/* ================= HEADER ================= */}
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* ================= HEADER (same as Inventory) ================= */}
+      <GradientHeader title="Add Inventory" subtitle="Add a new laboratory item" />
 
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons
-            name="arrow-back"
-            size={25}
-            color={colors.text}
-          />
-        </TouchableOpacity>
-
-        <View style={styles.headerText}>
-          <Text
-            style={[
-              styles.title,
-              {
-                color: colors.text,
-              },
-            ]}
-          >
-            Add Inventory
-          </Text>
-
-          <Text
-            style={[
-              styles.subtitle,
-              {
-                color: colors.textSecondary,
-              },
-            ]}
-          >
-            Add a new laboratory item
-          </Text>
-        </View>
-      </View>
-
-      {/* ================= FORM ================= */}
-
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View
-          style={[
-            styles.formCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-            },
-          ]}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.content}
         >
-          {/* ITEM NAME */}
+          {/* ---------- Item details ---------- */}
+          <SectionTitle icon="cube-outline" title="Item Details" colors={colors} />
 
           <InputField
             label="Item Name"
@@ -145,9 +83,6 @@ addInventoryItem({
             icon="cube-outline"
             colors={colors}
           />
-
-          {/* CATEGORY */}
-
           <InputField
             label="Category"
             placeholder="e.g. Sample Collection"
@@ -157,27 +92,27 @@ addInventoryItem({
             colors={colors}
           />
 
-          {/* CARTONS + UNITS PER CARTON */}
+          {/* ---------- Stock ---------- */}
+          <SectionTitle icon="layers-outline" title="Stock" colors={colors} />
 
           <View style={styles.row}>
-            <View style={styles.halfInput}>
+            <View style={styles.half}>
               <InputField
                 label="Cartons"
                 placeholder="e.g. 5"
                 value={cartons}
-                onChangeText={(t) => setCartons(t.replace(/[^0-9]/g, ""))}
-                icon="cube-outline"
+                onChangeText={digits(setCartons)}
+                icon="archive-outline"
                 keyboardType="numeric"
                 colors={colors}
               />
             </View>
-
-            <View style={styles.halfInput}>
+            <View style={styles.half}>
               <InputField
-                label="Units / carton"
+                label="Units / Carton"
                 placeholder="e.g. 20"
                 value={unitsPerCarton}
-                onChangeText={(t) => setUnitsPerCarton(t.replace(/[^0-9]/g, ""))}
+                onChangeText={digits(setUnitsPerCarton)}
                 icon="layers-outline"
                 keyboardType="numeric"
                 colors={colors}
@@ -185,161 +120,112 @@ addInventoryItem({
             </View>
           </View>
 
-          {/* UNIT + computed total */}
+          <InputField
+            label="Unit Name"
+            placeholder="e.g. pieces, boxes, ml"
+            value={unit}
+            onChangeText={setUnit}
+            icon="pricetag-outline"
+            colors={colors}
+          />
+
+          {/* Computed total */}
+          <View style={[styles.totalBox, { backgroundColor: colors.mint, borderColor: colors.primary + "55" }]}>
+            <View>
+              <Text style={[styles.totalLabel, { color: colors.textSecondary }]}>Total Stock</Text>
+              <Text style={[styles.totalHint, { color: colors.textSecondary }]}>
+                {cartons || 0} cartons × {unitsPerCarton || 0} units
+              </Text>
+            </View>
+            <Text style={[styles.totalValue, { color: colors.primary }]}>
+              {totalUnits || 0} <Text style={styles.totalUnit}>{unit || "units"}</Text>
+            </Text>
+          </View>
+
+          {/* ---------- Expiry & alerts ---------- */}
+          <SectionTitle icon="alarm-outline" title="Expiry & Alerts" colors={colors} />
 
           <View style={styles.row}>
-            <View style={styles.halfInput}>
+            <View style={styles.half}>
               <InputField
-                label="Unit name"
-                placeholder="e.g. pieces"
-                value={unit}
-                onChangeText={setUnit}
-                icon="pricetag-outline"
+                label="Minimum Stock"
+                placeholder="e.g. 20"
+                value={minimumStock}
+                onChangeText={digits(setMinimumStock)}
+                icon="warning-outline"
+                keyboardType="numeric"
                 colors={colors}
               />
             </View>
-            <View style={styles.halfInput}>
-              <Text style={{ fontSize: 12, fontWeight: "700", color: colors.textSecondary, marginBottom: 6, marginTop: 2 }}>Total units</Text>
-              <View style={{ height: 52, borderRadius: 13, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.mint, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontSize: 16, fontWeight: "800", color: colors.primary }}>{totalUnits || 0}</Text>
-              </View>
+            <View style={styles.half}>
+              <InputField
+                label="Expiry Date"
+                placeholder="e.g. Dec 2027"
+                value={expiryDate}
+                onChangeText={setExpiryDate}
+                icon="calendar-outline"
+                colors={colors}
+              />
             </View>
           </View>
 
-          {/* MINIMUM STOCK */}
-
-          <InputField
-            label="Minimum Stock"
-            placeholder="e.g. 20"
-            value={minimumStock}
-            onChangeText={setMinimumStock}
-            icon="warning-outline"
-            keyboardType="numeric"
-            colors={colors}
-          />
-
-          {/* EXPIRY DATE */}
-
-          <InputField
-            label="Expiry Date"
-            placeholder="e.g. Dec 2027"
-            value={expiryDate}
-            onChangeText={setExpiryDate}
-            icon="calendar-outline"
-            colors={colors}
-          />
-
-          {/* INFO */}
-
-          <View
-            style={[
-              styles.infoBox,
-              {
-                backgroundColor: colors.mint,
-              },
-            ]}
-          >
-            <Ionicons
-              name="information-circle-outline"
-              size={21}
-              color={colors.primary}
-            />
-
-            <Text
-              style={[
-                styles.infoText,
-                {
-                  color: colors.text,
-                },
-              ]}
-            >
-              Items will be marked as Low Stock when the
-              quantity falls below the minimum stock level.
+          <View style={[styles.infoBox, { backgroundColor: colors.mint }]}>
+            <Ionicons name="information-circle-outline" size={21} color={colors.primary} />
+            <Text style={[styles.infoText, { color: colors.text }]}>
+              Items are marked as Low Stock when the quantity falls below the minimum stock level.
             </Text>
           </View>
+        </ScrollView>
 
-          {/* ADD BUTTON */}
-
+        {/* ================= FIXED ACTION BAR ================= */}
+        <View
+          style={[
+            styles.footer,
+            { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: BOTTOM_INSET + 14 },
+          ]}
+        >
           <TouchableOpacity
-            activeOpacity={0.8}
+            activeOpacity={0.85}
             onPress={handleAddInventory}
-            style={[
-              styles.addButton,
-              {
-                backgroundColor: colors.primary,
-              },
-            ]}
+            style={[styles.addButton, { backgroundColor: colors.primary }]}
           >
-            <Ionicons
-              name="add-circle-outline"
-              size={22}
-              color="#FFFFFF"
-            />
-
-            <Text style={styles.addButtonText}>
-              Add Inventory
-            </Text>
+            <Ionicons name="add-circle-outline" size={22} color="#FFFFFF" />
+            <Text style={styles.addButtonText}>Add Inventory</Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
       </KeyboardAvoidingView>
     </View>
   );
 }
 
 /* ================================================= */
-/* INPUT FIELD */
+/* SMALL COMPONENTS */
 /* ================================================= */
 
-function InputField({
-  label,
-  placeholder,
-  value,
-  onChangeText,
-  icon,
-  keyboardType,
-  colors,
-}) {
+function SectionTitle({ icon, title, colors }) {
+  return (
+    <View style={styles.sectionTitle}>
+      <View style={[styles.sectionIcon, { backgroundColor: colors.mint }]}>
+        <Ionicons name={icon} size={16} color={colors.primary} />
+      </View>
+      <Text style={[styles.sectionText, { color: colors.text }]}>{title}</Text>
+    </View>
+  );
+}
+
+function InputField({ label, placeholder, value, onChangeText, icon, keyboardType, colors }) {
   return (
     <View style={styles.inputWrapper}>
-      <Text
-        style={[
-          styles.label,
-          {
-            color: colors.text,
-          },
-        ]}
-      >
-        {label}
-      </Text>
-
-      <View
-        style={[
-          styles.inputContainer,
-          {
-            backgroundColor: colors.background,
-            borderColor: colors.border,
-          },
-        ]}
-      >
-        <Ionicons
-          name={icon}
-          size={20}
-          color={colors.primary}
-        />
-
+      <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
+      <View style={[styles.inputContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Ionicons name={icon} size={20} color={colors.primary} />
         <TextInput
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={colors.textSecondary}
           keyboardType={keyboardType || "default"}
-          style={[
-            styles.input,
-            {
-              color: colors.text,
-            },
-          ]}
+          style={[styles.input, { color: colors.text }]}
         />
       </View>
     </View>
@@ -351,62 +237,16 @@ function InputField({
 /* ================================================= */
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingBottom: BOTTOM_SPACE
-  },
+  container: { flex: 1 },
 
-  header: {
-    minHeight: topPad(105),
-    paddingHorizontal: 18,
-    paddingTop: topPad(45),
-    flexDirection: "row",
-    alignItems: "center",
-  },
+  content: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 30 },
 
-  backButton: {
-    width: 42,
-    height: 42,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+  sectionTitle: { flexDirection: "row", alignItems: "center", marginBottom: 12, marginTop: 4 },
+  sectionIcon: { width: 28, height: 28, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  sectionText: { fontSize: 16, fontWeight: "800", marginLeft: 9 },
 
-  headerText: {
-    marginLeft: 8,
-    flex: 1,
-  },
-
-  title: {
-    fontSize: 23,
-    fontWeight: "800",
-  },
-
-  subtitle: {
-    fontSize: 12,
-    marginTop: 4,
-  },
-
-  content: {
-    paddingHorizontal: 18,
-    paddingBottom: 40,
-  },
-
-  formCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 18,
-  },
-
-  inputWrapper: {
-    marginBottom: 18,
-  },
-
-  label: {
-    fontSize: 13,
-    fontWeight: "700",
-    marginBottom: 7,
-  },
-
+  inputWrapper: { marginBottom: 16 },
+  label: { fontSize: 12.5, fontWeight: "700", marginBottom: 7 },
   inputContainer: {
     height: 52,
     borderRadius: 14,
@@ -415,50 +255,36 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
+  input: { flex: 1, fontSize: 14.5, marginLeft: 9 },
 
-  input: {
-    flex: 1,
-    fontSize: 14,
-    marginLeft: 9,
-  },
+  row: { flexDirection: "row", justifyContent: "space-between" },
+  half: { width: "48%" },
 
-  row: {
+  totalBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
+    marginBottom: 22,
   },
+  totalLabel: { fontSize: 13, fontWeight: "800" },
+  totalHint: { fontSize: 11.5, marginTop: 3 },
+  totalValue: { fontSize: 24, fontWeight: "900" },
+  totalUnit: { fontSize: 13, fontWeight: "700" },
 
-  halfInput: {
-    width: "48%",
-  },
+  infoBox: { borderRadius: 14, padding: 13, flexDirection: "row", alignItems: "flex-start", marginTop: 4 },
+  infoText: { flex: 1, fontSize: 12.5, lineHeight: 18, marginLeft: 8 },
 
-  infoBox: {
-    borderRadius: 14,
-    padding: 13,
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginTop: 2,
-    marginBottom: 20,
-  },
-
-  infoText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
-    marginLeft: 8,
-  },
-
+  footer: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: 1 },
   addButton: {
-    height: 52,
-    borderRadius: 15,
+    height: 54,
+    borderRadius: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
   },
-
-  addButtonText: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "800",
-    marginLeft: 8,
-  },
+  addButtonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "800", marginLeft: 8 },
 });

@@ -1,15 +1,14 @@
-// SideMenu — the laboratory side drawer, an OVERLAY that slides over the
-// current screen (it does not push it). Mirrors the pharmacy module's side menu.
+// SideMenu — the laboratory side drawer. It slides over the current screen
+// inside the shared DrawerModal (native modal: always on top, Android back
+// button closes it). Mirrors the pharmacy module's side menu.
 
-import React, { useRef, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Animated,
   Dimensions,
-  Pressable,
   ScrollView,
   Image,
 } from "react-native";
@@ -21,6 +20,7 @@ import { useSession } from "../../../../context/SessionContext";
 import laboratoryService from "../../services/laboratoryService";
 import { topPad } from '../../../../utils/safeArea';
 import { BOTTOM_INSET } from '../../../../utils/bottomInset';
+import DrawerModal from '../../../../components/ui/DrawerModal';
 
 const { width } = Dimensions.get("window");
 const drawerWidth = width * 0.82;
@@ -66,31 +66,13 @@ export default function SideMenu({ visible, onClose }) {
     if (route !== currentRoute) navigation.navigate(route);
   };
 
-  const translateX = useRef(new Animated.Value(-drawerWidth)).current;
-
-  useEffect(() => {
-    // Start from the closed position, then slide in. The JS driver is used
-    // so the panel position always updates on every platform/architecture.
-    if (visible) translateX.setValue(-drawerWidth);
-    Animated.timing(translateX, {
-      toValue: visible ? 0 : -drawerWidth,
-      duration: 260,
-      useNativeDriver: false,
-    }).start();
-  }, [visible, translateX]);
-
-  if (!visible) return null;
-
   return (
-    <View style={styles.root}>
-      <Pressable style={styles.overlay} onPress={onClose} />
-
-      <Animated.View
-        style={[
-          styles.drawer,
-          { transform: [{ translateX }], backgroundColor: theme.colors.background },
-        ]}
-      >
+    <DrawerModal
+      visible={visible}
+      onClose={onClose}
+      width={drawerWidth}
+      panelStyle={[styles.drawer, { backgroundColor: theme.colors.background }]}
+    >
         {/* Header */}
         <LinearGradient colors={["#0BAA9D", "#44D6C9"]} style={styles.header}>
           <View style={styles.avatar}>
@@ -156,16 +138,12 @@ export default function SideMenu({ visible, onClose }) {
             </View>
           </View>
         </View>
-      </Animated.View>
-    </View>
+    </DrawerModal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { ...StyleSheet.absoluteFillObject, zIndex: 9999, elevation: 999 },
-  overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.35)" },
   drawer: {
-    position: "absolute", left: 0, top: 0, bottom: 0, width: drawerWidth,
     borderTopRightRadius: 20, borderBottomRightRadius: 20, overflow: "hidden",
     shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 4, height: 0 }, elevation: 10,
   },

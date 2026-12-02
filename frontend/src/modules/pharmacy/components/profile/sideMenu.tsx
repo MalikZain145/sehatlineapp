@@ -4,9 +4,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Animated,
   Dimensions,
-  Pressable,
   ScrollView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,6 +17,8 @@ import { useTheme } from "../../Theme/themeContext";
 import { useProfile } from "../../context/profileContext";
 import { topPad } from '../../../../utils/safeArea';
 import { BOTTOM_INSET } from '../../../../utils/bottomInset';
+// Shared drawer: native modal (always on top, Android back closes it).
+import DrawerModal from '../../../../components/ui/DrawerModal';
 
 interface Props {
   visible: boolean;
@@ -106,43 +106,13 @@ export default function SideMenu({
   }
 
 };
-  const translateX = React.useRef(
-    new Animated.Value(-drawerWidth)
-  ).current;
-
-  React.useEffect(() => {
-    // Start from the closed position, then slide in. The JS driver is used
-    // so the panel position always updates on every platform/architecture.
-    if (visible) translateX.setValue(-drawerWidth);
-    Animated.timing(translateX, {
-      toValue: visible ? 0 : -drawerWidth,
-      duration: 260,
-      useNativeDriver: false,
-    }).start();
-  }, [visible]);
-
-  if (!visible) return null;
-    return (
-    <View style={styles.root}>
-
-      {/* Dark Overlay */}
-
-      <Pressable
-        style={styles.overlay}
-        onPress={onClose}
-      />
-
-      {/* Drawer */}
-
-      <Animated.View
-  style={[
-    styles.drawer,
-    {
-      transform: [{ translateX }],
-      backgroundColor: theme.colors.background,
-    },
-  ]}
->
+  return (
+    <DrawerModal
+      visible={visible}
+      onClose={onClose}
+      width={drawerWidth}
+      panelStyle={[styles.drawer, { backgroundColor: theme.colors.background }]}
+    >
 
         {/* Header */}
 
@@ -250,29 +220,11 @@ export default function SideMenu({
   </View>
 
 </View>
-</Animated.View>
-
-    </View>
+    </DrawerModal>
   );
 }
 const styles = StyleSheet.create({
-  root: {
-  ...StyleSheet.absoluteFillObject,
-  zIndex: 9999,
-  elevation: 999,
-},
-
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-  },
-
  drawer: {
-  position: "absolute",
-  left: 0,
-  top: 0,
-  bottom: 0, 
-  width: drawerWidth,
   backgroundColor: "#FFFFFF",
 
   borderTopRightRadius: 20,
