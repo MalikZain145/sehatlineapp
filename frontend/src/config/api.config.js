@@ -17,14 +17,13 @@ import Constants from 'expo-constants';
 import { Platform, NativeModules } from 'react-native';
 
 // ---- Production (hosted) backend, used only when USE_PRODUCTION = true ----
-// Live backend hosted on Render (non-serverless — real OCR CNIC verification
-// runs here without a function time limit). The shipped APK talks to this URL.
+// Live backend hosted on Render. The shipped APK talks to this URL.
 const PRODUCTION_API_URL = 'https://sehatline-backend.onrender.com';
 // TRUE = the app uses the hosted backend above (for the APK / demo).
 // FALSE = the app auto-detects the LAN IP of the PC running the backend
 //         (the same PC Expo/Metro is served from) — the dev default for
 //         running against a local backend over Wi-Fi.
-// NOTE: a shareable APK MUST use TRUE so it reaches the live Vercel backend;
+// NOTE: a shareable APK MUST use TRUE so it reaches the live Render backend;
 // flip to FALSE only for local LAN development, then flip back before building.
 const USE_PRODUCTION = true;
 
