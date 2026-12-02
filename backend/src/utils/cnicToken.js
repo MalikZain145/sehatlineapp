@@ -56,4 +56,35 @@ function cnicTokenNeedsReview(token) {
   return parts.length === 4 && parts[1].endsWith('~r');
 }
 
-module.exports = { signCnicToken, isValidCnicToken, cnicTokenNeedsReview, CNIC_TOKEN_PREFIX: PREFIX };
+// ---- QR verification token ----
+// Issued by /cnic/verify-qr after the live QR scan matched the typed CNIC and
+// the CNIC is not registered yet. The signature covers the CNIC digits, so the
+// token is valid only for that exact CNIC (it cannot be reused for another one).
+const QR_PREFIX = 'cqr1';
+const cnicDigits = (c) => String(c || '').replace(/\D/g, '');
+
+function signCnicQrToken(cnic) {
+  const ts = Date.now();
+  return `${QR_PREFIX}.${ts}.${sign(`qr.${ts}.${cnicDigits(cnic)}`)}`;
+}
+
+function isValidCnicQrToken(token, cnic) {
+  if (typeof token !== 'string' || !token.startsWith(`${QR_PREFIX}.`)) return false;
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  const [, ts, sig] = parts;
+  const digits = cnicDigits(cnic);
+  if (digits.length !== 13) return false;
+  const expected = sign(`qr.${ts}.${digits}`);
+  if (sig.length !== expected.length) return false;
+  try {
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return false;
+  } catch (_) { return false; }
+  const age = Date.now() - Number(ts);
+  return age >= 0 && age < MAX_AGE_MS;
+}
+
+module.exports = {
+  signCnicToken, isValidCnicToken, cnicTokenNeedsReview, CNIC_TOKEN_PREFIX: PREFIX,
+  signCnicQrToken, isValidCnicQrToken,
+};

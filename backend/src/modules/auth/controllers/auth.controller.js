@@ -10,7 +10,7 @@ const { createSession } = require('../services/auth.service');
 const { validateSignup, validateLogin } = require('../validations/auth.validation');
 const emailService = require('../../../services/email.service');
 const logger = require('../../../utils/logger');
-const { isValidCnicToken, cnicTokenNeedsReview } = require('../../../utils/cnicToken');
+const { isValidCnicToken, cnicTokenNeedsReview, isValidCnicQrToken } = require('../../../utils/cnicToken');
 
 // A throwaway bcrypt hash used to equalize login timing when the account
 // doesn't exist (so response time can't be used to enumerate accounts).
@@ -91,19 +91,22 @@ async function signup(req, res, next) {
 
     // The app scans the BACK of the CNIC (its QR code carries the CNIC number).
     // A front photo is optional; if one is sent it must be a verified one too.
-    const imagesValid = isVerifiedImage(cnicBackImage, 'back') &&
+    const imagesValid = !!cnicBackImage && isVerifiedImage(cnicBackImage, 'back') &&
       (!cnicFrontImage || isVerifiedImage(cnicFrontImage, 'front'));
+    // Live QR scan (the current app flow): a signed token from /cnic/verify-qr,
+    // valid only for this exact CNIC number.
+    const qrVerified = isValidCnicQrToken(req.body.cnicQrToken, cnic);
     // A side that OCR could not confirm was accepted for MANUAL REVIEW; its
     // proof carries a review mark (signed token, or a "review-" file name).
     const needsReview = (p) => cnicTokenNeedsReview(p) || path.basename(String(p)).startsWith('review-');
     const reviewRequired = imagesValid &&
       ((cnicFrontImage && needsReview(cnicFrontImage)) || needsReview(cnicBackImage));
-    const cnicVerified = imagesValid && !reviewRequired;
+    const cnicVerified = qrVerified || (imagesValid && !reviewRequired);
 
     // The scanned back of the CNIC is required (captured + checked in the app).
     // Set CNIC_REQUIRE_IMAGES=false to make it optional again.
     const requireImages = String(process.env.CNIC_REQUIRE_IMAGES || 'true').toLowerCase() !== 'false';
-    if (requireImages && !imagesValid) {
+    if (requireImages && !qrVerified && !imagesValid) {
       logger.warn(`Signup rejected — CNIC not verified (${email})`);
       return fail(res, 422, 'Please scan the back side of your CNIC before creating an account.', 'CNIC_NOT_VERIFIED');
     }
@@ -121,13 +124,13 @@ async function signup(req, res, next) {
       cnicFrontImage: imagesValid ? (cnicFrontImage || '') : '',
       cnicBackImage: imagesValid ? cnicBackImage : '',
       cnicVerified,
-      cnicReviewRequired: reviewRequired,
+      cnicReviewRequired: !qrVerified && reviewRequired,
       cnicUploadedAt: new Date(),
       accountStatus: 'active',
       // Verified straight away when the CNIC passed OCR and matched the typed
       // details. A card under manual review shows "Verification Pending" until
       // the auto-verify window in settings.controller (maybeAutoVerify) ends.
-      isVerified: !reviewRequired,
+      isVerified: qrVerified || !reviewRequired,
     });
 
     logger.db('INSERT', 'User', `patient ${user.email}`);

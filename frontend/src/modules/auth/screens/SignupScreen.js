@@ -9,7 +9,7 @@
 import React, { useState, useRef } from 'react';
 import {
   View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView,
-  KeyboardAvoidingView, Platform, StatusBar, Animated, ActivityIndicator, Alert, Dimensions, Image, Modal,
+  KeyboardAvoidingView, Platform, StatusBar, Animated, ActivityIndicator, Alert, Dimensions, Modal,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -23,19 +23,9 @@ import { useSession } from '../../../context/SessionContext';
 import FadeInView from '../../../components/ui/FadeInView';
 import AuthLogo from '../../../components/ui/AuthLogo';
 import BottomWave from '../../../components/ui/BottomWave';
-import CnicCamera from '../../../components/ui/CnicCamera';
-import CropEditor from '../../../components/ui/CropEditor';
+import CnicQrScanner from '../../../components/ui/CnicQrScanner';
 import { STATUS_BAR_HEIGHT } from '../../../utils/safeArea';
 import { BOTTOM_SPACE } from '../../../utils/bottomInset';
-
-// Used to crop the scanned card to the camera frame (loaded defensively).
-let ImageManipulator = null;
-try {
-  // eslint-disable-next-line global-require
-  ImageManipulator = require('expo-image-manipulator');
-} catch (e) {
-  ImageManipulator = null;
-}
 
 const { width } = Dimensions.get('window');
 
@@ -45,18 +35,15 @@ const HEADER_PAD_BOTTOM = 8;
 const PROGRESS_PAD_TOP = 6;    // tight: keep the form high on the page
 const PROGRESS_PAD_BOTTOM = 14;
 const CARD_GAP = 4;
-// CNIC scan step. The user scans the BACK of their CNIC: the camera reads the
-// QR code live (it holds the CNIC number), takes the photo automatically, and
-// the backend checks the number exactly. Set to false (and
+// CNIC scan step. The user scans the QR code on the BACK of their CNIC live
+// with the camera (no photo). The server checks the QR's CNIC number matches
+// the one entered and that it is not registered yet. Set to false (and
 // CNIC_REQUIRE_IMAGES=false on the backend) to skip this step.
 const CNIC_CAPTURE_ENABLED = true;
-// After this many unclear photos of one side, the next try is accepted for a
-// manual check instead of blocking the user.
-const REVIEW_AFTER_ATTEMPTS = 2;
 // Time for the camera modal to finish closing before a dialog is opened.
 const MODAL_CLOSE_MS = 450;
-// Details the CNIC photos are matched against.
-const IDENTITY_FIELDS = ['firstName', 'lastName', 'cnic', 'dob'];
+// Details the CNIC scan was checked against (number match + duplicates).
+const IDENTITY_FIELDS = ['cnic', 'cdaCard'];
 // Internal step ids: 0 Personal, 1 Identity, 2 CNIC capture, 3 Security.
 const STEP_ORDER = CNIC_CAPTURE_ENABLED ? [0, 1, 2, 3] : [0, 1, 3];
 const ALLOWED = 'gmail.com, yahoo.com, outlook.com, hotmail.com, live.com, icloud.com, protonmail.com';
@@ -77,27 +64,16 @@ export default function SignupScreen({ navigation }) {
   const [errors, setErrors] = useState({});
 
   // ---- CNIC verification (step 2) ----
-  // Each side must pass the backend OCR check (or, after repeated unclear
-  // photos, be accepted for a manual check) before the user can continue.
-  const [cnicFront, setCnicFront] = useState(null);   // { uri, imagePath, review }
-  const [cnicBack, setCnicBack] = useState(null);
-  const [cameraSide, setCameraSide] = useState(null); // 'front' | 'back' | null
-  const [pendingPhoto, setPendingPhoto] = useState(null); // { uri, width, height } → crop editor
-  const [verifying, setVerifying] = useState(false);
-  const [verifyingSide, setVerifyingSide] = useState(null); // shows the spinner on the right card
-  const [attempts, setAttempts] = useState({ front: 0, back: 0 });
-  const [cropNotice, setCropNotice] = useState(null); // error shown inside the crop screen
+  // Set once the live QR scan passed on the server: { cnic, token }.
+  const [cnicScan, setCnicScan] = useState(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const set = (key, value) => {
     setForm((f) => ({ ...f, [key]: value }));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: '' }));
-    // The CNIC photos were checked against these details — if they change,
-    // the card must be captured (and checked) again.
-    if (IDENTITY_FIELDS.includes(key) && value !== form[key] && (cnicFront || cnicBack)) {
-      setCnicFront(null);
-      setCnicBack(null);
-      setAttempts({ front: 0, back: 0 });
-    }
+    // The CNIC scan was checked against these details — if they change,
+    // the card must be scanned again.
+    if (IDENTITY_FIELDS.includes(key) && value !== form[key] && cnicScan) setCnicScan(null);
   };
 
   // Formatters
@@ -146,8 +122,7 @@ export default function SignupScreen({ navigation }) {
       else if (form.cdaCard.length !== 4) e.cdaCard = 'Enter the 4-digit card number';
       if (!form.dob) e.dob = 'Date of birth is required';
     } else if (step === 2 && CNIC_CAPTURE_ENABLED) {
-      // Both sides must have passed the backend OCR check.
-      if (!cnicBack) e.cnicBack = 'Scan the back side of your CNIC';
+      if (!cnicScan) e.cnicScan = 'Scan the QR code on the back of your CNIC';
     } else if (step === 3) {
       if (!form.password) e.password = 'Password is required';
       else if (scorePassword(form.password) < 2) e.password = 'Password is too weak';
@@ -157,146 +132,38 @@ export default function SignupScreen({ navigation }) {
     return Object.keys(e).length === 0;
   };
 
-  // Capture → send straight to the backend for OCR verification.
-  // The front side is also matched against the CNIC/name/DOB the user typed,
-  // so a photo of someone else's card (or a random image) is rejected.
-  // Camera took a photo → hand it to the crop editor (no verify yet).
-  const handlePhotoTaken = (photo, err) => {
-    if (err || !photo?.uri) {
-      setCameraSide(null);
-      setTimeout(() => showInfo({ title: 'Capture Failed', message: 'Could not take the photo. Please try again.', icon: 'camera' }), MODAL_CLOSE_MS);
-      return;
-    }
-    setPendingPhoto(photo);
-    // QR already read → no manual cropping needed: crop to the camera frame
-    // and verify straight away. (Without a QR the crop editor is shown.)
-    if (photo.qrData) autoCropAndVerify(photo);
-  };
-
-  const autoCropAndVerify = async (photo) => {
-    let uri = photo.uri;
-    const c = photo.suggestedCrop;
-    if (c && ImageManipulator) {
-      try {
-        const res = await ImageManipulator.manipulateAsync(
-          photo.uri,
-          [{ crop: { originX: Math.round(c.x), originY: Math.round(c.y), width: Math.round(c.w), height: Math.round(c.h) } },
-           { resize: { width: 1600 } }],
-          { compress: 0.85, format: ImageManipulator.SaveFormat.JPEG }
-        );
-        uri = res.uri;
-      } catch (_) { /* keep the full photo */ }
-    }
-    handleCropDone(uri, photo);
-  };
-
-  // User cropped and confirmed → now verify with the backend.
-  const handleCropDone = async (croppedUri, photo = pendingPhoto) => {
-    const side = cameraSide;
-    setCropNotice(null);
-    setVerifying(true);
-    setVerifyingSide(side);
+  // Live QR scan → server check. Returns the result the scanner shows.
+  const handleQrScan = async (qrData) => {
     try {
-      // BACK: the QR code was read live by the camera (photo.qrData).
-      const payload = side === 'front'
-        ? {
-            cnic: form.cnic,
-            name: `${form.firstName.trim()} ${form.lastName.trim()}`,
-            dob: form.dob,
-            cdaCard: cardForBackend(),
-          }
-        : { cnic: form.cnic, cdaCard: cardForBackend(), qrData: photo?.qrData || null };
-      const allowReview = (attempts[side] || 0) >= REVIEW_AFTER_ATTEMPTS;
-      const res = await authService.verifyCnic(croppedUri, side, payload, { allowReview });
-
-      setVerifying(false);
-      setVerifyingSide(null);
-
-      if (res?.success) {
-        const saved = {
-          uri: croppedUri,
-          imagePath: res.imagePath,
-          confidence: res.verdict?.confidence,
-          review: !!res.review,
-        };
-        if (side === 'front') setCnicFront(saved); else setCnicBack(saved);
-        setErrors((er) => ({ ...er, cnicFront: side === 'front' ? '' : er.cnicFront, cnicBack: side === 'back' ? '' : er.cnicBack }));
-        setAttempts((a) => ({ ...a, [side]: 0 }));
-        setPendingPhoto(null);
-        setCameraSide(null);          // done → close everything
-        if (res.review) {
-          setTimeout(() => showInfo({
-            title: 'Saved for a Manual Check',
-            message: 'We could not read this side clearly, so it has been saved for a manual check. You can continue with signup.',
-            icon: 'time',
-          }), MODAL_CLOSE_MS);
-        }
+      const res = await authService.verifyCnicQr({ qrData, cnic: form.cnic, cdaCard: cardForBackend() });
+      if (res?.success && res.token) {
+        setCnicScan({ cnic: res.cnic || form.cnic, token: res.token });
+        setErrors((er) => ({ ...er, cnicScan: '' }));
+        // Short "verified" moment on the scanner, then close it.
+        setTimeout(() => setScannerOpen(false), 700);
+        return { ok: true };
       }
+      return { ok: false, title: 'Verification Failed', message: res?.message || 'Please scan again.' };
     } catch (e) {
-      setVerifying(false);
-      setVerifyingSide(null);
-
-      // Already registered → no point retrying; send them to login.
       if (e.code === 'ALREADY_REGISTERED') {
-        setPendingPhoto(null);
-        setCameraSide(null);
-        // Wait for the camera modal to close before opening a dialog (iOS).
-        setTimeout(() => showConfirm({
-          title: 'Already Registered', message: e.message, icon: 'person-circle',
-          confirmLabel: 'Log In', cancelLabel: 'Cancel',
-          onConfirm: () => navigation.navigate('Login'),
-        }), MODAL_CLOSE_MS);
-        return;
+        return {
+          ok: false, title: 'Already Registered', message: e.message,
+          action: {
+            label: 'Log In',
+            onPress: () => { setScannerOpen(false); setTimeout(() => navigation.navigate('Login'), MODAL_CLOSE_MS); },
+          },
+        };
       }
-
-      // Stay on the crop editor so the user can adjust the box or retake.
-      const n = (attempts[side] || 0) + 1;
-      setAttempts((a) => ({ ...a, [side]: n }));
-      const reviewNext = n >= REVIEW_AFTER_ATTEMPTS && e.code !== 'MISMATCH';
-
-      const title =
-        e.code === 'NOT_A_CNIC' ? 'Not a CNIC'
-        : e.code === 'MISMATCH' ? 'Details Do Not Match'
-        : e.code === 'UNCLEAR' ? 'Photo Not Clear'
-        : 'Verification Failed';
-
-      const hint =
-        e.code === 'NOT_A_CNIC'
-          ? (side === 'front'
-            ? 'Capture the FRONT of your CNIC — the side with your photo, name and CNIC number.'
-            : 'Capture the BACK of your CNIC — the side with the QR code.')
-          : e.code === 'MISMATCH'
-          ? (side === 'front'
-            ? 'Check your CNIC number, name and date of birth, or capture your own card.'
-            : 'Capture the back of the same CNIC whose front you captured.')
-          : side === 'back'
-          ? 'Hold the back of the card inside the frame — the QR code is read automatically when it is sharp.'
-          : 'Retake in good light, hold the phone flat above the card and avoid glare.';
-
-      const reviewNote = reviewNext
-        ? '\n\nIf the next photo is still not clear, it will be saved for a manual check so you can continue.'
-        : '';
-      // Shown INSIDE the camera/crop screen: a second modal cannot be stacked
-      // on top of it on iOS, so a global dialog would never appear there.
-      const message = `${e.message || 'Could not verify the image.'}\n\n${hint}${reviewNote}`;
-      const retake = () => { setCropNotice(null); setPendingPhoto(null); };
-      if (e.code === 'MISMATCH' && side === 'front') {
-        setCropNotice({
-          title, message,
-          primaryLabel: 'Fix My Details',
-          onPrimary: () => { setCropNotice(null); setPendingPhoto(null); setCameraSide(null); setStep(1); },
-          secondaryLabel: 'Retake',
-          onSecondary: retake,
-        });
-      } else {
-        setCropNotice({
-          title, message,
-          primaryLabel: 'Retake',
-          onPrimary: retake,
-          secondaryLabel: 'Adjust Crop',
-          onSecondary: () => setCropNotice(null),
-        });
+      if (e.code === 'MISMATCH') {
+        return {
+          ok: false, title: 'CNIC Does Not Match', message: `${e.message} Scan your own CNIC, or correct the number you entered.`,
+          action: { label: 'Edit CNIC', onPress: () => { setScannerOpen(false); setStep(1); } },
+        };
       }
+      if (e.code === 'NOT_A_CNIC') {
+        return { ok: false, title: 'Not a CNIC QR Code', message: e.message };
+      }
+      return { ok: false, title: 'Verification Failed', message: e.message || 'Could not verify. Check your internet and scan again.' };
     }
   };
 
@@ -375,11 +242,8 @@ export default function SignupScreen({ navigation }) {
         cdaCard: cardForBackend(),
         dob: form.dob,
         address: form.address,
-        // Only sent when the (disabled) capture step is turned back on.
-        ...(CNIC_CAPTURE_ENABLED ? {
-          cnicFrontImage: cnicFront?.imagePath || '',
-          cnicBackImage: cnicBack?.imagePath || '',
-        } : {}),
+        // Proof of the live QR scan (valid only for this CNIC number).
+        ...(CNIC_CAPTURE_ENABLED ? { cnicQrToken: cnicScan?.token || '' } : {}),
       });
       setLoading(false);
       // Save session + go home.
@@ -573,68 +437,34 @@ export default function SignupScreen({ navigation }) {
             {step === 2 && CNIC_CAPTURE_ENABLED && (
               <>
                 <Text style={styles.stepTitle}>Scan Your CNIC</Text>
-                <Text style={styles.stepSub}>Scan the back side of your CNIC. We read its QR code and match it with the CNIC number you entered.</Text>
+                <Text style={styles.stepSub}>Scan the QR code on the back of your CNIC. We match it with the CNIC number you entered.</Text>
 
-                {[
-                  { side: 'back', label: 'Back Side of CNIC', sub: 'QR code side', captured: cnicBack, err: errors.cnicBack, icon: 'qr-code-outline' },
-                ].map((c) => {
-                  // This side is being checked by the backend right now.
-                  const isVerifying = verifyingSide === c.side;
-                  const review = !!c.captured?.review;
-                  return (
-                    <TouchableOpacity
-                      key={c.side}
-                      style={[
-                        styles.cnicCard,
-                        c.captured && (review ? styles.cnicCardReview : styles.cnicCardDone),
-                        c.err && styles.cnicCardError,
-                        isVerifying && styles.cnicCardBusy,
-                      ]}
-                      onPress={() => { if (!verifying) { setCropNotice(null); setPendingPhoto(null); setCameraSide(c.side); } }}
-                      disabled={verifying}
-                      activeOpacity={0.85}
-                    >
-                      {c.captured ? (
-                        <Image source={{ uri: c.captured.uri }} style={styles.cnicThumb} />
-                      ) : (
-                        <View style={styles.cnicIconBox}>
-                          <Ionicons name={c.icon} size={26} color={COLORS.secondary} />
-                        </View>
-                      )}
-
-                      <View style={styles.cnicInfo}>
-                        <Text style={styles.cnicLabel}>{c.label}</Text>
-                        <Text style={[
-                          styles.cnicStatus,
-                          c.captured && { color: review ? '#B45309' : '#10B981' },
-                          isVerifying && { color: COLORS.primary },
-                        ]}>
-                          {isVerifying
-                            ? 'Verifying…'
-                            : c.captured
-                              ? (review ? 'Saved · manual check' : 'Verified · tap to retake')
-                              : `${c.sub} · tap to capture`}
-                        </Text>
-                        {!!c.err && !isVerifying && <Text style={styles.errorText}>{c.err}</Text>}
-                      </View>
-
-                      {isVerifying ? (
-                        <ActivityIndicator size="small" color={COLORS.primary} />
-                      ) : (
-                        <Ionicons
-                          name={c.captured ? (review ? 'time' : 'checkmark-circle') : 'camera'}
-                          size={c.captured ? 24 : 20}
-                          color={c.captured ? (review ? '#D97706' : '#10B981') : COLORS.primary}
-                        />
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
+                <TouchableOpacity
+                  style={[styles.cnicCard, cnicScan && styles.cnicCardDone, errors.cnicScan && styles.cnicCardError]}
+                  onPress={() => setScannerOpen(true)}
+                  activeOpacity={0.85}
+                >
+                  <View style={styles.cnicIconBox}>
+                    <Ionicons name="qr-code-outline" size={26} color={cnicScan ? '#10B981' : COLORS.secondary} />
+                  </View>
+                  <View style={styles.cnicInfo}>
+                    <Text style={styles.cnicLabel}>Back Side of CNIC</Text>
+                    <Text style={[styles.cnicStatus, cnicScan && { color: '#10B981' }]}>
+                      {cnicScan ? `Verified · ${cnicScan.cnic} · tap to rescan` : 'QR code side · tap to scan'}
+                    </Text>
+                    {!!errors.cnicScan && <Text style={styles.errorText}>{errors.cnicScan}</Text>}
+                  </View>
+                  <Ionicons
+                    name={cnicScan ? 'checkmark-circle' : 'scan'}
+                    size={cnicScan ? 24 : 20}
+                    color={cnicScan ? '#10B981' : COLORS.primary}
+                  />
+                </TouchableOpacity>
 
                 <View style={styles.terms}>
                   <Ionicons name="lock-closed" size={16} color={COLORS.primary} />
                   <Text style={styles.termsText}>
-                    Photos are used only to verify your identity. Gallery uploads are not accepted — the card must be captured live.
+                    Only the QR code is read — no photo of your CNIC is taken or saved.
                   </Text>
                 </View>
               </>
@@ -712,30 +542,15 @@ export default function SignupScreen({ navigation }) {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* In-app camera → manual crop → backend verification (no gallery) */}
+      {/* Live CNIC QR scanner → server check (no photo) */}
       {CNIC_CAPTURE_ENABLED && <Modal
-        visible={!!cameraSide}
+        visible={scannerOpen}
         animationType="slide"
         presentationStyle="fullScreen"
         statusBarTranslucent
-        onRequestClose={() => { if (!verifying) { setCropNotice(null); setPendingPhoto(null); setCameraSide(null); } }}
+        onRequestClose={() => setScannerOpen(false)}
       >
-        {pendingPhoto ? (
-          <CropEditor
-            photo={pendingPhoto}
-            side={cameraSide || 'front'}
-            busy={verifying}
-            notice={cropNotice}
-            onDone={handleCropDone}
-            onRetake={() => { if (!verifying) { setCropNotice(null); setPendingPhoto(null); } }}
-          />
-        ) : (
-          <CnicCamera
-            side={cameraSide || 'front'}
-            onCapture={handlePhotoTaken}
-            onCancel={() => { setCropNotice(null); setCameraSide(null); }}
-          />
-        )}
+        <CnicQrScanner onScan={handleQrScan} onCancel={() => setScannerOpen(false)} />
       </Modal>}
 
       <ModernDatePicker
@@ -819,13 +634,10 @@ const styles = StyleSheet.create({
   },
   cnicCardDone: { borderColor: '#10B981', backgroundColor: '#F0FDF4' },
   cnicCardError: { borderColor: '#EF4444', backgroundColor: '#FEF2F2' },
-  cnicCardBusy: { borderColor: COLORS.primary, backgroundColor: '#F0F9FF' },
-  cnicCardReview: { borderColor: '#F59E0B', backgroundColor: '#FFFBEB' },
   cnicIconBox: {
     width: 64, height: 40, borderRadius: 8,
     backgroundColor: '#E0F2FE', justifyContent: 'center', alignItems: 'center',
   },
-  cnicThumb: { width: 64, height: 40, borderRadius: 8, resizeMode: 'cover' },
   cnicInfo: { flex: 1 },
   cnicLabel: { fontSize: 14, fontWeight: '700', color: COLORS.text },
   cnicStatus: { fontSize: 11, color: '#64748B', marginTop: 2, fontWeight: '500' },

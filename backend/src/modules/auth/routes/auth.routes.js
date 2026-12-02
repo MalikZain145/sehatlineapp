@@ -48,6 +48,8 @@ router.post('/fingerprint-login', authLimiter, authController.fingerprintLogin);
 // CNIC image upload. The app no longer uses this (capture step removed);
 // kept for older app builds still in the field, so they keep working.
 router.post('/cnic/verify', lookupLimiter, upload.single('image'), cnicController.verifyCnic);
+// Live QR scan of the CNIC back (JSON only, no image).
+router.post('/cnic/verify-qr', lookupLimiter, cnicController.verifyCnicQr);
 
 // Forgot password (email + phone based)
 router.post('/forgot/request', otpLimiter, validate(V.forgotRequestSchema), passwordController.requestReset);

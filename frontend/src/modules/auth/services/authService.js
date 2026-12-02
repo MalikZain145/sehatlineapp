@@ -12,7 +12,7 @@ const USER_KEY = 'userData';
 // ---- Signup (patient) ----
 async function signup(payload) {
   // payload: { name, email, password, phone, cnic, cdaCard, dob, address,
-  //            cnicFrontImage, cnicBackImage, cnicVerified, fingerprintHash? }
+  //            cnicQrToken, fingerprintHash? }
   const data = await api.post('/auth/signup', payload);
   if (data.token) await api.saveToken(data.token);
   if (data.user) await AsyncStorage.setItem(USER_KEY, JSON.stringify(data.user));
@@ -40,32 +40,12 @@ async function fingerprintLogin({ fingerprintToken, email }) {
   return data;
 }
 
-// ---- CNIC real-time verify (multipart image upload) ----
-// imageUri = local file uri from the camera. side = 'front' | 'back'
-// userData = { cnic, name, dob } sent with the FRONT image so the backend
-// can match the entered data against the CNIC image.
-async function verifyCnic(imageUri, side, userData = {}, { allowReview = false } = {}) {
-  const form = new FormData();
-  form.append('side', side);
-  form.append('image', {
-    uri: imageUri,
-    name: `cnic-${side}.jpg`,
-    type: 'image/jpeg',
-  });
-  // The typed CNIC is checked against the card (back: its QR code; front: the
-  // printed number), and the CDA card number for duplicates.
-  if (userData.cnic) form.append('cnic', userData.cnic);
-  if (userData.cdaCard) form.append('cdaCard', userData.cdaCard);
-  if (side === 'front') {
-    if (userData.name) form.append('name', userData.name);
-    if (userData.dob) form.append('dob', userData.dob);
-  } else if (userData.qrData) {
-    // Back: the CNIC QR code payload, read live by the camera.
-    form.append('qrData', userData.qrData);
-  }
-  // After repeated unclear photos the user may continue under manual review.
-  if (allowReview) form.append('allowReview', 'true');
-  return api.postForm('/auth/cnic/verify', form);
+// ---- CNIC verification (live QR scan, no image) ----
+// qrData = the text of the QR code on the back of the CNIC, read live by the
+// camera. The backend checks it matches the typed CNIC and that the CNIC (and
+// CDA card) is not registered yet, then returns { token } for signup.
+async function verifyCnicQr({ qrData, cnic, cdaCard }) {
+  return api.post('/auth/cnic/verify-qr', { qrData, cnic, cdaCard });
 }
 
 // ---- Early duplicate check (email / cnic / phone / card) ----
@@ -132,7 +112,7 @@ export default {
   checkAvailability,
   enrollFingerprint,
   fingerprintLogin,
-  verifyCnic,
+  verifyCnicQr,
   requestReset,
   verifyReset,
   resetPassword,

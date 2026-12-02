@@ -34,7 +34,7 @@ const { detectCnic, analyzeText, matchCnicData } = require('../../../services/cn
 const { findCnicCandidates } = require('../../../services/ocr.util');
 const User = require('../models/User');
 const logger = require('../../../utils/logger');
-const { signCnicToken } = require('../../../utils/cnicToken');
+const { signCnicToken, signCnicQrToken } = require('../../../utils/cnicToken');
 
 // On serverless (Vercel) the uploaded file lives in an ephemeral, per-instance
 // /tmp and won't survive until the final /register call, so there we hand back
@@ -65,6 +65,7 @@ function readQr(qrData, typedCnic) {
 const REVIEW_PREFIX = 'review-';
 
 function removeUpload(req) {
+  if (!req.file) return;
   try { fs.unlinkSync(req.file.path); } catch (_) { /* already gone */ }
 }
 
@@ -275,4 +276,58 @@ async function verifyCnic(req, res, next) {
   }
 }
 
-module.exports = { verifyCnic, REVIEW_PREFIX };
+// POST /api/auth/cnic/verify-qr   (JSON — no image)
+// Body: { qrData, cnic, cdaCard }
+// The app scans the QR code on the back of the CNIC live with the camera and
+// sends only the QR text. The server:
+//   1. reads the 13-digit CNIC number from the QR,
+//   2. checks it matches the CNIC number the user entered,
+//   3. checks no account already uses that CNIC (or the CDA card),
+//   4. returns a short-lived signed token that /register accepts as proof.
+// Nothing is uploaded or stored, so it is fast on Render's free tier.
+async function verifyCnicQr(req, res, next) {
+  try {
+    const qrData = String(req.body.qrData || '');
+    const typed = String(req.body.cnic || '').replace(/\D/g, '');
+
+    if (!qrData) {
+      return res.status(400).json({ success: false, code: 'NO_QR', message: 'No QR code received. Please scan again.' });
+    }
+    if (typed.length !== 13) {
+      return res.status(400).json({ success: false, code: 'NO_CNIC', message: 'Enter your 13-digit CNIC number first.' });
+    }
+
+    const qr = readQr(qrData, typed);
+    // CNIC numbers start with a province code from 1 to 7.
+    if (!qr.cnic || !/^[1-7]\d{12}$/.test(qr.cnic)) {
+      logger.warn(`CNIC QR rejected — not a CNIC QR (${qrData.length} chars) from ${req.clientIp}`);
+      return res.status(422).json({
+        success: false, code: 'NOT_A_CNIC',
+        message: 'This QR code is not from a CNIC. Scan the QR code on the back of your CNIC.',
+      });
+    }
+    if (!qr.containsTyped) {
+      logger.warn('CNIC QR rejected — number does not match the entered CNIC');
+      return res.status(422).json({
+        success: false, code: 'MISMATCH',
+        message: 'The CNIC number in this QR code does not match the CNIC number you entered.',
+      });
+    }
+
+    // Already registered? (typed/QR CNIC, dashed or plain, and the CDA card)
+    if (await rejectIfRegistered(req, res, qr.cnic)) return undefined;
+
+    logger.success('CNIC verified from live QR scan');
+    return res.json({
+      success: true,
+      verified: true,
+      cnic: `${qr.cnic.slice(0, 5)}-${qr.cnic.slice(5, 12)}-${qr.cnic.slice(12)}`,
+      token: signCnicQrToken(qr.cnic),
+      message: 'CNIC verified successfully',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = { verifyCnic, verifyCnicQr, REVIEW_PREFIX };
