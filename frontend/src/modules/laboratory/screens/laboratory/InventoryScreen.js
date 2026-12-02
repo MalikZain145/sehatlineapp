@@ -265,7 +265,7 @@ export default function InventoryScreen({ navigation }) {
             onPress={() => navigation.navigate("AddInventory")}
             style={styles.addButton}
           >
-            <Ionicons name="add" size={28} color="#FFFFFF" />
+            <Ionicons name="add" size={30} color="#0F766E" />
           </TouchableOpacity>
         }
       />
@@ -415,16 +415,10 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "#0F766E",
-    borderWidth: 2,
-    borderColor: "#FFFFFF",
+    backgroundColor: "transparent",
+    borderWidth: 0,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
   },
 
   searchContainer: {
