@@ -93,11 +93,6 @@ async function getMetrics(req, res, next) {
       traffic: { activeInSystem, doctorsOnDuty, totalDoctors, totalPatients },
       throughput: { tokensToday, completedToday, appointmentsToday, dispensedToday },
       departments,
-      algorithm: {
-        model: 'M/M/s (Erlang C) + non-preemptive priority + FCFS',
-        priorityLadder: ['Critical (1000)', 'High/Follow-up (700)', 'Elderly 50+ (400)', 'Normal (100)', 'Low (50)'],
-        note: 'Utilization, average wait and expected queue length are computed live per department from the measured doctor pace.',
-      },
     });
   } catch (err) { next(err); }
 }

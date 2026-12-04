@@ -663,12 +663,19 @@ const GenerateTokenScreen = ({
         }
         if (res?.token) {
           const local = generateToken(selectedDepartment, userData?.name);
+          // Position and wait come from the live queue on the server.
+          const position = Number(res.token.position) || 1;
+          const waitMin = Number(res.token.estimatedWaitMin) || 0;
           setGeneratedToken({
             ...local,
             token: res.token.tokenNumber,
             tokenId: res.token._id,
             priorityLevel: res.token.priorityLevel,
-            priorityReason: res.token.priorityReason
+            priorityReason: res.token.priorityReason,
+            queuePosition: position,
+            peopleAhead: Math.max(0, position - 1),
+            waitingTime: waitMin > 0 ? `${waitMin} mins` : 'You are next',
+            estimatedTime: calculateEstimatedTime(local.time, waitMin)
           });
           setShowTokenModal(true);
         } else {
@@ -677,13 +684,26 @@ const GenerateTokenScreen = ({
       } catch (e) {
         setLoading(false);
         // Backend rule errors (30-day, cardio clash) come as thrown errors.
+        // Not a registered chronic patient: offer a normal appointment instead.
+        if (e.code === 'NOT_CHRONIC') {
+          setRulePrompt({
+            visible: true,
+            variant: 'warning',
+            icon: 'calendar',
+            title: 'Chronic Care Not Enabled',
+            message: e.message || 'The Chronic OPD is for registered chronic patients only. You can book a regular appointment instead.',
+            showView: false,
+            bookAppointment: true
+          });
+          return;
+        }
         const is30Day = e.code === 'TOO_SOON';
         const isCardio = e.code === 'CARDIO_CLASH';
         setRulePrompt({
           visible: true,
           variant: 'warning',
           icon: is30Day ? 'calendar' : isCardio ? 'heart' : 'alert-circle',
-          title: is30Day ? 'Come Back Later' : isCardio ? 'Cardiology Appointment Today' : 'Cannot Generate Token',
+          title: is30Day ? 'Come Back Later' : isCardio ? 'Appointment Today' : 'Cannot Generate Token',
           message: e.message || 'Could not reach server. Please try again.',
           showView: false
         });
@@ -1596,14 +1616,16 @@ const GenerateTokenScreen = ({
       {renderThankYou()}
 
       {/* Themed rule prompt (already booked / 30-day / cardio clash) */}
-      <ThemedPrompt visible={rulePrompt.visible} variant={rulePrompt.variant} icon={rulePrompt.icon} title={rulePrompt.title} message={rulePrompt.message} primaryLabel={rulePrompt.showView ? 'View My Token' : 'OK'} onPrimary={() => {
+      <ThemedPrompt visible={rulePrompt.visible} variant={rulePrompt.variant} icon={rulePrompt.icon} title={rulePrompt.title} message={rulePrompt.message} primaryLabel={rulePrompt.bookAppointment ? 'Book My Appointment' : rulePrompt.showView ? 'View My Token' : 'OK'} onPrimary={() => {
       const shouldView = rulePrompt.showView;
+      const shouldBook = rulePrompt.bookAppointment;
       setRulePrompt({
         ...rulePrompt,
         visible: false
       });
-      if (shouldView) navigation.navigate('TokenJourneyScreen');
-    }} secondaryLabel={rulePrompt.showView ? 'Close' : undefined} onSecondary={() => setRulePrompt({
+      if (shouldBook) navigation.navigate('BookAppointmentScreen');
+      else if (shouldView) navigation.navigate('TokenJourneyScreen');
+    }} secondaryLabel={rulePrompt.showView || rulePrompt.bookAppointment ? 'Close' : undefined} onSecondary={() => setRulePrompt({
       ...rulePrompt,
       visible: false
     })} />

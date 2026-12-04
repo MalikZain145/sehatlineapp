@@ -19,9 +19,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.sehatline.mobile",
       "infoPlist": {
-        "NSCameraUsageDescription": "SehatLine needs camera access to capture your CNIC for verification.",
+        "NSCameraUsageDescription": "SehatLine uses the camera to scan the QR code on your CNIC.",
         "NSFaceIDUsageDescription": "SehatLine uses Face ID / Touch ID to securely log you in.",
-        "NSPhotoLibraryUsageDescription": "SehatLine does not use your gallery for CNIC; camera capture is required.",
+        "NSPhotoLibraryUsageDescription": "SehatLine uses your photos only when you choose a profile picture.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }
@@ -44,7 +44,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "SehatLine needs camera access to capture your CNIC for verification."
+          "cameraPermission": "SehatLine uses the camera to scan the QR code on your CNIC."
         }
       ],
       [
@@ -64,7 +64,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "SehatLine uses the camera to verify your CNIC."
+          "cameraPermission": "SehatLine uses the camera to scan the QR code on your CNIC."
         }
       ],
       "expo-font",

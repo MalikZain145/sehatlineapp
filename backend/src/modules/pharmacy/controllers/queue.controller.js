@@ -212,7 +212,7 @@ async function complete(req, res, next) {
     p.dispensedAt = new Date();
     // Mark for the lab queue when tests were prescribed. Chronic-OPD patients
     // are additionally gated by their live Token status (so a cancel removes
-    // them); cardiology appointments have NO Token, so this flag is what puts
+    // them); doctor appointments have NO Token, so this flag is what puts
     // them into the lab queue after the pharmacy dispenses.
     if ((p.tests || []).length) p.labQueued = true;
     await p.save();

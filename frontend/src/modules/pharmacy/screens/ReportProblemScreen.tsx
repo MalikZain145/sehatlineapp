@@ -21,7 +21,7 @@ export default function ReportProblemScreen() {
   const { theme } = useTheme();
   const [description, setDescription] = useState("");
 
-  // BUG FIX: used to show "submitted successfully" without sending anything.
+  // used to show "submitted successfully" without sending anything.
   const submitReport = async () => {
 
     if (!title || !description) {

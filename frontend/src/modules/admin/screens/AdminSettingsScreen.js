@@ -8,6 +8,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import AdminHeader from '../components/AdminHeader';
 import { useTheme } from '../../../context/ThemeContext';
 import BiometricSheet from '../../../components/ui/BiometricSheet';
 import settingsService from '../../patient/services/settingsService';
@@ -78,10 +79,7 @@ export default function AdminSettingsScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}><TouchableOpacity style={styles.hBtn} onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={24} color={COLORS.primary} /></TouchableOpacity><Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.text }}>Settings</Text></View>
-        <View style={{ width: 40 }} />
-      </View>
+      <AdminHeader title="Settings" subtitle="Theme, password and account" />
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">

@@ -167,13 +167,31 @@ export default function ChronicOPDScreen({
         });
       }
     } catch (e) {
+      // Not a registered chronic patient: offer a normal appointment instead.
+      if (e.code === 'NOT_CHRONIC') {
+        setPrompt({
+          visible: true,
+          variant: 'warning',
+          icon: 'calendar',
+          title: 'Chronic Care Not Enabled',
+          message: e.message || 'The Chronic OPD is for registered chronic patients only. You can book a regular appointment instead.',
+          primaryLabel: 'Book My Appointment',
+          onPrimary: () => {
+            closePrompt();
+            navigation.navigate('BookAppointmentScreen');
+          },
+          secondaryLabel: 'Close',
+          onSecondary: closePrompt
+        });
+        return;
+      }
       const is30 = e.code === 'TOO_SOON';
       const isCardio = e.code === 'CARDIO_CLASH';
       setPrompt({
         visible: true,
         variant: 'warning',
         icon: is30 ? 'calendar' : isCardio ? 'heart' : 'alert-circle',
-        title: is30 ? 'Come Back Later' : isCardio ? 'Cardiology Appointment Today' : 'Cannot Generate Token',
+        title: is30 ? 'Come Back Later' : isCardio ? 'Appointment Today' : 'Cannot Generate Token',
         message: e.message || 'Please try again.',
         primaryLabel: 'OK',
         onPrimary: closePrompt

@@ -6,10 +6,14 @@
 //
 // • appointmentQrSvg()     → an <svg> string for on-screen display (SvgXml).
 // • appointmentVerifyUrl() → the URL the QR points at.
-// • downloadAppointmentPdf()→ builds the PDF and opens the share/save sheet.
+// • downloadAppointmentPdf()→ saves the PDF on the phone.
+// • shareAppointmentPdf()  → shares the PDF as a file.
 
+import { Platform } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system/legacy';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import qrcode from 'qrcode-generator';
 import { getApiBaseUrl } from '../../../config/api.config';
 
@@ -47,7 +51,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g,
 export function buildAppointmentHtml(appt, { patientName = '' } = {}) {
   const qr = appointmentQrDataUrl(appt);
   const url = appointmentVerifyUrl(appt);
-  const dept = appt.specialty || appt.department || 'Cardiology';
+  const dept = appt.specialty || appt.department || 'OPD';
   const ref = apptId(appt).slice(-10).toUpperCase() || '—';
   const rows = [
     ['Patient', patientName || appt.patientName || '—'],
@@ -120,18 +124,68 @@ export function buildAppointmentHtml(appt, { patientName = '' } = {}) {
   </div></body></html>`;
 }
 
-// Build the PDF and open the native save/share sheet. Returns the file uri.
-export async function downloadAppointmentPdf(appt, opts = {}) {
+// File name used for the saved / shared PDF, e.g. "SehatLine_Appointment_A-012.pdf".
+function pdfFileName(appt) {
+  const tag = String(appt.tokenNo || apptId(appt).slice(-6) || 'pass').replace(/[^A-Za-z0-9-]/g, '');
+  return `SehatLine_Appointment_${tag}.pdf`;
+}
+
+// Render the pass to a PDF in the app cache, with a readable file name.
+export async function createAppointmentPdf(appt, opts = {}) {
   const html = buildAppointmentHtml(appt, opts);
   const { uri } = await Print.printToFileAsync({ html });
+  const target = `${FileSystem.cacheDirectory}${pdfFileName(appt)}`;
   try {
-    if (await Sharing.isAvailableAsync()) {
-      await Sharing.shareAsync(uri, {
-        mimeType: 'application/pdf',
-        dialogTitle: 'Appointment PDF',
-        UTI: 'com.adobe.pdf',
-      });
-    }
-  } catch (_) { /* user dismissed the sheet */ }
+    await FileSystem.deleteAsync(target, { idempotent: true });
+    await FileSystem.moveAsync({ from: uri, to: target });
+    return target;
+  } catch (e) {
+    return uri;
+  }
+}
+
+// Share the pass as a PDF FILE (WhatsApp, Gmail, Drive ...).
+export async function shareAppointmentPdf(appt, opts = {}) {
+  const uri = await createAppointmentPdf(appt, opts);
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
+  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Share appointment PDF', UTI: 'com.adobe.pdf' });
   return uri;
+}
+
+// Save the pass straight to the phone as a PDF.
+// Android: written into a folder the user picks once (e.g. Downloads); the
+// folder is remembered so later downloads save directly with no dialog.
+// iOS has no shared Downloads folder, so the Files "Save" sheet is opened.
+// Returns { saved: true, location } or { saved: false } if the user cancelled.
+const DOWNLOAD_DIR_KEY = 'sehatline_pdf_download_dir';
+
+export async function downloadAppointmentPdf(appt, opts = {}) {
+  const uri = await createAppointmentPdf(appt, opts);
+  const name = pdfFileName(appt);
+
+  if (Platform.OS !== 'android') {
+    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Save appointment PDF', UTI: 'com.adobe.pdf' });
+    return { saved: true, location: 'Files' };
+  }
+
+  const SAF = FileSystem.StorageAccessFramework;
+  const base64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+
+  const writeTo = async (dirUri) => {
+    const fileUri = await SAF.createFileAsync(dirUri, name.replace(/\.pdf$/, ''), 'application/pdf');
+    await FileSystem.writeAsStringAsync(fileUri, base64, { encoding: FileSystem.EncodingType.Base64 });
+  };
+
+  // Try the remembered folder first.
+  const saved = await AsyncStorage.getItem(DOWNLOAD_DIR_KEY);
+  if (saved) {
+    try { await writeTo(saved); return { saved: true, location: 'Downloads' }; } catch (e) { /* permission revoked: ask again */ }
+  }
+
+  const initial = SAF.getUriForDirectoryInRoot ? SAF.getUriForDirectoryInRoot('Download') : null;
+  const perm = await SAF.requestDirectoryPermissionsAsync(initial);
+  if (!perm.granted) return { saved: false };
+  await AsyncStorage.setItem(DOWNLOAD_DIR_KEY, perm.directoryUri);
+  await writeTo(perm.directoryUri);
+  return { saved: true, location: 'the selected folder' };
 }

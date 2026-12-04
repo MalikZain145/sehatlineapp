@@ -720,13 +720,12 @@ const CallNextPatientScreen = ({
     });
     await AsyncStorage.setItem(COMPLETED_PATIENTS_KEY, JSON.stringify(completedList));
 
-    // ✅ Remove patient from queue
+    // Remove patient from queue
     const existingQueue = await AsyncStorage.getItem(QUEUE_KEY);
     if (existingQueue) {
       const queueList = JSON.parse(existingQueue);
       const updatedQueue = queueList.filter(p => p.id !== patient.id);
       await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(updatedQueue));
-      console.log(`✅ Patient ${patient.name} removed from queue`);
     }
     if (onComplete) {
       onComplete(patient, data);
@@ -753,12 +752,10 @@ const CallNextPatientScreen = ({
           return p;
         });
         await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(updatedQueue));
-        console.log(`✅ Next patient called: ${next.name} (Token #${next.token})`);
         return next;
       }
     }
     setNextPatient(null);
-    console.log('✅ Queue is empty');
     return null;
   };
 

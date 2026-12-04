@@ -16,15 +16,17 @@ const User = require('../../auth/models/User');
 const Appointment = require('../../patient/models/Appointment');
 const { doctorForCondition } = require('../../patient/services/chronic.config');
 const { orderByPriority } = require('../../patient/services/priority.service');
+const { getConsultMin } = require('../../patient/services/consultPace');
 const queueing = require('../../patient/services/queueing.service');
 const {
-  AVG_CONSULT_MIN, fail, startOfToday, computeAge,
+  fail, startOfToday, computeAge,
   onDutyDoctorCount, recomputeOpd, broadcast,
 } = require('../services/doctor.service');
 
 // ── DASHBOARD ─────────────────────────────────────────────────────────────
 async function getDashboard(req, res, next) {
   try {
+    const consultMin = await getConsultMin(); // measured doctor pace
     const today = startOfToday();
     const [patientsToday, waiting, completed, servers] = await Promise.all([
       Token.countDocuments({ department: 'chronic_opd', createdAt: { $gte: today } }),
@@ -36,7 +38,7 @@ async function getDashboard(req, res, next) {
     // Live queueing-theory snapshot. λ estimated from today's arrivals so far.
     const hoursElapsed = Math.max(1, (Date.now() - today.getTime()) / 3600000);
     const lambda = patientsToday / hoursElapsed;
-    const m = queueing.metrics({ lambda, muPerServer: 60 / AVG_CONSULT_MIN, servers });
+    const m = queueing.metrics({ lambda, muPerServer: 60 / consultMin, servers });
 
     const schedule = {
       opd: '09:00 – 13:00',
@@ -58,6 +60,7 @@ async function getDashboard(req, res, next) {
 // ── LIVE OPD QUEUE (pooled) ────────────────────────────────────────────────
 async function getQueue(req, res, next) {
   try {
+    const consultMin = await getConsultMin(); // measured doctor pace
     const ordered = await recomputeOpd();
     const servers = await onDutyDoctorCount();
     const userIds = ordered.map((t) => t.user);
@@ -80,7 +83,7 @@ async function getQueue(req, res, next) {
         chronicIllness: t.chronicIllness,
         patientName: u.name || 'Patient',
         age: computeAge(u.dob),
-        estWaitMin: t.status === 'in-progress' ? 0 : queueing.estimateWaitForPosition(aheadCount, servers, AVG_CONSULT_MIN),
+        estWaitMin: t.status === 'in-progress' ? 0 : queueing.estimateWaitForPosition(aheadCount, servers, consultMin),
       };
     });
 
@@ -120,16 +123,17 @@ async function startConsult(req, res, next) {
 
 // ── PER-DOCTOR LIVE QUEUE ─────────────────────────────────────────────────
 // Each doctor sees ONLY their own queue:
-//   • cardiology doctor (doctorId 'cardio_*') → today's + upcoming appointments.
-//   • chronic doctor (doctorId 'chronic_*')   → chronic-OPD tokens whose
-//     illness maps to this doctor, priority-ordered with queueing-theory waits.
-//   • generic doctor (no doctorId)            → the whole chronic OPD pool.
+//   - OPD doctor (any doctorId not starting 'chronic') -> today's appointments.
+//   - chronic doctor (doctorId 'chronic_*') -> chronic-OPD tokens whose illness
+//     maps to this doctor, priority-ordered with queueing-theory waits.
+//   - generic doctor (no doctorId) -> the whole chronic OPD pool.
 async function getMyQueue(req, res, next) {
   try {
+    const consultMin = await getConsultMin(); // measured doctor pace
     const doctorId = req.user.doctorId || '';
     const servers = 1; // this single doctor serves their own line
 
-    if (doctorId.startsWith('cardio')) {
+    if (doctorId && !doctorId.startsWith('chronic')) {
       const today = localDateStr();
       // Today's Queue = TODAY's appointments only. A doctor's daily session runs
       // for the current day; future days (e.g. Wednesday's bookings) are NOT
@@ -142,19 +146,17 @@ async function getMyQueue(req, res, next) {
       const byId = Object.fromEntries(users.map((u) => [String(u._id), u]));
       const queue = appts.map((a, idx) => ({
         id: String(a._id), tokenId: String(a._id),
-        // BUG FIX: the slot TIME used to be sent as the "token". Now the real
-        // system-assigned token number, with the slot time sent separately.
         token: a.tokenNumber, tokenNumber: a.tokenNumber,
         slotTime: a.time, timeLabel: label12(a.time),
         date: a.date,
         isToday: a.date === today,
         patientName: byId[String(a.user)]?.name || 'Patient',
         age: computeAge(byId[String(a.user)]?.dob),
-        reason: a.reason || 'Cardiology',
+        reason: a.reason || 'Consultation',
         status: a.status, position: idx + 1,
-        estWaitMin: a.date === today ? queueing.estimateWaitForPosition(idx, servers, AVG_CONSULT_MIN) : null,
+        estWaitMin: a.date === today ? queueing.estimateWaitForPosition(idx, servers, consultMin) : null,
       }));
-      return res.json({ success: true, department: 'cardiology', waiting: queue.length, queue });
+      return res.json({ success: true, department: appts[0]?.department || 'opd', waiting: queue.length, queue });
     }
 
     // Chronic / generic: tokens in the chronic OPD pool, filtered to this doctor.
@@ -180,7 +182,7 @@ async function getMyQueue(req, res, next) {
         patientName: byId[String(t.user)]?.name || 'Patient', age: computeAge(byId[String(t.user)]?.dob),
         reason: t.chronicIllness || 'Chronic OPD', chronicIllness: t.chronicIllness,
         priorityLevel: t.priorityLevel, status: t.status, position: idx + 1,
-        estWaitMin: t.status === 'in-progress' ? 0 : queueing.estimateWaitForPosition(ahead, servers, AVG_CONSULT_MIN),
+        estWaitMin: t.status === 'in-progress' ? 0 : queueing.estimateWaitForPosition(ahead, servers, consultMin),
       };
     });
     return res.json({

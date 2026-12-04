@@ -4,18 +4,20 @@ const mongoose = require('mongoose');
 
 const doctorSchema = new mongoose.Schema(
   {
-    doctorId: { type: String, required: true, unique: true }, // e.g. 'cardio_1'
+    doctorId: { type: String, required: true, unique: true }, // e.g. 'cardio_1', 'opd_asthma_1', 'chronic_endo'
     name: { type: String, required: true },
     specialization: { type: String, default: '' },
     // Whether this doctor runs an OPD clinic (bookable appointments) or the
     // Chronic OPD (token queue). Drives which queue their portal shows and where
-    // patients reach them. OPD doctors get a 'cardio*' id; chronic get 'chronic*'.
+    // patients reach them. Chronic doctor ids start with 'chronic'.
     category: { type: String, enum: ['opd', 'chronic'], default: 'opd', index: true },
     department: { type: String, default: 'cardiology', index: true },
     // For chronic doctors: which chronic illnesses this doctor handles.
     // The admin module will edit these; the token flow reads them to route a
     // patient to the right doctor for their illness.
     conditions: { type: [String], default: [] },
+    // Extra search words for the patient booking search (e.g. 'sugar', 'bp').
+    keywords: { type: [String], default: [] },
     qualifications: { type: String, default: '' },
     experienceYears: { type: Number, default: 0 },
     availableDays: { type: [String], default: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] },

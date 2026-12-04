@@ -1,6 +1,6 @@
 // Local (hospital) date helpers.
 //
-// BUG FIX: the code used `new Date().toISOString().slice(0, 10)` for "today".
+// the code used `new Date().toISOString().slice(0, 10)` for "today".
 // toISOString() is UTC, but the hospital runs on Pakistan time (UTC+5) and the
 // hosted backend (Vercel) runs in UTC — so between 00:00 and 05:00 PKT "today"
 // was still yesterday, daily token numbers reset at 5 AM instead of midnight,

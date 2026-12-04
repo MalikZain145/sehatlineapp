@@ -66,7 +66,7 @@ async function getConsultation(req, res, next) {
   try {
     const token = await Token.findById(req.params.tokenId).lean();
     if (!token) {
-      // Not an OPD token — maybe it's a cardiology appointment.
+      // Not an OPD token — maybe it's a doctor appointment.
       const appt = await Appointment.findById(req.params.tokenId).lean();
       if (appt) {
         if (!doctorOwnsAppt(appt, req)) return fail(res, 403, 'This appointment is not assigned to you.', 'FORBIDDEN');
@@ -115,7 +115,7 @@ async function proceed(req, res, next) {
     const { diagnosis = '', clinicalNotes = '', medicines = [], tests = [] } = req.body || {};
     const token = await Token.findOne({ _id: req.params.tokenId, department: 'chronic_opd' });
     if (!token) {
-      // Not an OPD token — a cardiology appointment. Complete it for real.
+      // Not an OPD token — a doctor appointment. Complete it for real.
       const appt = await Appointment.findById(req.params.tokenId);
       if (appt) {
         if (!doctorOwnsAppt(appt, req)) return fail(res, 403, 'This appointment is not assigned to you.', 'FORBIDDEN');
@@ -151,7 +151,7 @@ async function proceed(req, res, next) {
       // the least-busy pharmacist who is on duty right now (null if none online).
       const patient = await User.findById(token.user);
       const assigned = await pickPharmacist();
-      // BUG FIX: a failed prescription insert used to be only logged, while the
+      // a failed prescription insert used to be only logged, while the
       // token was still moved to "pharmacy" — so the patient was told to go to
       // the pharmacy but the pharmacy never saw them. Now a failure aborts
       // (the app retries via its offline outbox) and an existing prescription
@@ -272,7 +272,7 @@ async function completeAppointment(appt, req, res) {
   const cleanTests = Array.isArray(tests) ? tests.filter(Boolean) : [];
   const { medicines: cleanMeds, medicineItems } = await buildMeds(medicines, req.body.medicineItems);
 
-  // BUG FIX (doctor completes on a weak connection → pharmacy never sees it):
+  // Note (doctor completes on a weak connection → pharmacy never sees it):
   // the appointment used to be marked "completed" FIRST and a failed
   // prescription insert was only logged. Now the prescription is created first
   // (or reused on a retry) and only then is the appointment completed — if
@@ -284,7 +284,7 @@ async function completeAppointment(appt, req, res) {
     apptPresc = await Prescription.create({
       // Appointments have no OPD Token; use the appointment id so the record is
       // still traceable and the required `token` field is satisfied.
-      // BUG FIX: was `tokenNumber: appt.time` — the pharmacy showed the slot
+      // was `tokenNumber: appt.time` — the pharmacy showed the slot
       // TIME as the patient's token. Use the system-assigned token number.
       token: appt._id, tokenNumber: appt.tokenNumber || (await Appointment.nextTokenNumber(appt.doctorId, appt.date)), user: appt.user,
       patient: {

@@ -1,539 +1,213 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Dimensions, Alert, Share, Platform } from 'react-native';
-// SafeAreaView from react-native is deprecated; this one handles notches
-// and the Android gesture bar correctly.
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+// AppointmentDetailScreen - the appointment token (pass).
+//
+// Opened from "View Token" on My Appointments. Shows the token number, a
+// scannable QR code and the full appointment details. The QR encodes the
+// public verification URL, so scanning it with any phone opens a page that
+// confirms the appointment from the database.
+//
+// Download saves the pass as a PDF file on the phone; Share sends the same
+// PDF as a file (WhatsApp, Gmail, Drive ...).
+
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { SHADOWS } from '../../../theme';
-import { showConfirm } from '../../../components/confirm';
-import { useTheme } from "../../../context/ThemeContext";
-import { SvgXml } from "react-native-svg";
-import { useSession } from "../../../context/SessionContext";
-import { downloadAppointmentPdf, appointmentQrSvg } from "../services/appointmentPdf";
-const {
-  width,
-  height
-} = Dimensions.get('window');
-const wp = p => width * p / 100;
-const hp = p => height * p / 100;
-const AppointmentDetailScreen = ({
-  navigation,
-  route
-}) => {
-  const {
-    colors: COLORS
-  } = useTheme();
-  const { user } = useSession();
-  const [pdfBusy, setPdfBusy] = React.useState(false);
+import { LinearGradient } from 'expo-linear-gradient';
+import { SvgXml } from 'react-native-svg';
+import ScreenHeader from '../../../components/ui/ScreenHeader';
+import ThemedPrompt from '../../../components/common/ThemedPrompt';
+import useBottomInset from '../../../hooks/useBottomInset';
+import { useTheme } from '../../../context/ThemeContext';
+import { useSession } from '../../../context/SessionContext';
+import { appointmentQrSvg, downloadAppointmentPdf, shareAppointmentPdf } from '../services/appointmentPdf';
+
+const STATUS_COLOR = {
+  Confirmed: '#10B981',
+  Completed: '#3B82F6',
+  Cancelled: '#EF4444',
+  'No Show': '#EF4444',
+};
+
+export default function AppointmentDetailScreen({ navigation, route }) {
+  const { colors: COLORS } = useTheme();
   const styles = makeStyles(COLORS);
-  // No fake fallback appointment (it used to show "Dr. Sarah Ahmed, A-12").
-  const appointment = route?.params?.appointment || {
-    id: '', doctorName: '', specialty: '', date: '', time: '', status: '',
-    hospital: 'CDA Hospital Islamabad', tokenNo: '—', department: '', queuePosition: '—',
-    estimatedWaitTime: '—', type: ''
-  };
-  React.useEffect(() => {
-    if (!route?.params?.appointment) navigation.goBack();
-  }, []);
+  const { user } = useSession();
+  const bottomInset = useBottomInset();
+  const appt = route?.params?.appointment;
+  const [busy, setBusy] = useState(''); // '' | 'download' | 'share'
+  const [prompt, setPrompt] = useState({ visible: false });
+  const closePrompt = () => setPrompt({ visible: false });
 
-  // ── Helpers ──────────────────────────────────────────────────────────────
-  const STATUS_MAP = {
-    Confirmed: {
-      color: COLORS.success || '#2ECC71',
-      bg: (COLORS.success || '#2ECC71') + '15'
-    },
-    Pending: {
-      color: COLORS.warning || '#F39C12',
-      bg: (COLORS.warning || '#F39C12') + '15'
-    },
-    Completed: {
-      color: COLORS.primary,
-      bg: COLORS.primary + '15'
-    },
-    Cancelled: {
-      color: COLORS.danger || '#E74C3C',
-      bg: (COLORS.danger || '#E74C3C') + '15'
-    },
-    'In Progress': {
-      color: '#3B82F6',
-      bg: '#3B82F615'
-    }
-  };
-  const getStatus = s => STATUS_MAP[s] || {
-    color: COLORS.textSecondary,
-    bg: COLORS.border || '#E8EDF2'
-  };
-
-  // ── Actions ───────────────────────────────────────────────────────────────
-  const handleShare = async () => {
-    try {
-      await Share.share({
-        message: `📋 Appointment Details\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `🆔 ID: ${appointment.id}\n` + `👨‍⚕️ Doctor: ${appointment.doctorName}\n` + `🏥 Specialty: ${appointment.specialty}\n` + `📅 Date: ${appointment.date}\n` + `⏰ Time: ${appointment.time}\n` + `📍 Location: ${appointment.hospital}\n` + `🎫 Token: ${appointment.tokenNo}\n` + `📊 Status: ${appointment.status}\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `CDA Hospital Islamabad`,
-        title: 'Appointment Details'
-      });
-    } catch (e) {
-      Alert.alert('Error', 'Unable to share appointment details');
-    }
-  };
-  const handleCancel = () => {
-    showConfirm({
-      title: 'Cancel Appointment',
-      message: `Are you sure you want to cancel your appointment with ${appointment.doctorName}?`,
-      confirmLabel: 'Yes, Cancel',
-      cancelLabel: 'No, Keep It',
-      destructive: true,
-      icon: 'close-circle-outline',
-      onConfirm: () => {
-        Alert.alert('Success', 'Appointment cancellation request has been sent.');
-        navigation.goBack();
-      }
-    });
-  };
-  const handleDownloadPdf = async () => {
-    if (pdfBusy) return;
-    setPdfBusy(true);
-    try {
-      await downloadAppointmentPdf(appointment, { patientName: user?.name });
-    } catch (e) {
-      Alert.alert('Download failed', e?.message || 'Could not create the PDF. Please try again.');
-    } finally {
-      setPdfBusy(false);
-    }
-  };
-  const qrSvg = appointmentQrSvg(appointment);
-  const handleReschedule = () => navigation.navigate('BookAppointmentScreen', {
-    rescheduleId: appointment.id || appointment._id,
-    currentLabel: `${appointment.doctorName || appointment.specialty || 'Specialist'} • ${appointment.time || ''}`.trim()
-  });
-  const handleViewQueue = () => navigation.navigate('LiveTokenQueueScreen', {
-    tokenNo: appointment.tokenNo,
-    department: appointment.department
-  });
-  const sCfg = getStatus(appointment.status);
-
-  // ── Render ────────────────────────────────────────────────────────────────
-  return <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={COLORS.mode === "dark" ? "light-content" : "dark-content"} />
-      <LinearGradient colors={[COLORS.primary + '08', COLORS.background, COLORS.background]} style={StyleSheet.absoluteFill} />
-
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={COLORS.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Appointment Details</Text>
-        <TouchableOpacity style={[styles.iconBtn, {
-        backgroundColor: COLORS.primary + '15'
-      }]} onPress={handleShare}>
-          <Ionicons name="share-outline" size={22} color={COLORS.primary} />
-        </TouchableOpacity>
+  if (!appt) {
+    return (
+      <View style={styles.container}>
+        <ScreenHeader title="Appointment Token" onBack={() => navigation.goBack()} />
+        <Text style={styles.empty}>Appointment not found.</Text>
       </View>
+    );
+  }
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        {/* Token card */}
-        <View style={styles.tokenCard}>
-          <LinearGradient colors={[COLORS.primary, COLORS.secondary || '#1A5276']} style={styles.tokenGradient} start={{
-          x: 0,
-          y: 0
-        }} end={{
-          x: 1,
-          y: 1
-        }}>
-            <View style={styles.tokenHeader}>
-              <View style={styles.tokenTitleRow}>
-                <Ionicons name="ticket-outline" size={18} color={COLORS.white} />
-                <Text style={styles.tokenTitle}>DIGITAL TOKEN</Text>
-              </View>
-              <View style={[styles.statusBadge, {
-              backgroundColor: sCfg.bg
-            }]}>
-                <View style={[styles.statusDot, {
-                backgroundColor: sCfg.color
-              }]} />
-                <Text style={[styles.statusText, {
-                color: sCfg.color
-              }]}>{appointment.status}</Text>
-              </View>
+  const patientName = user?.name || appt.patientName || 'Patient';
+  const qrSvg = appointmentQrSvg(appt);
+  const statusColor = STATUS_COLOR[appt.status] || COLORS.textSecondary;
+  const ref = String(appt.id || appt._id || '').slice(-8).toUpperCase() || '-';
+
+  const details = [
+    ['person-outline', 'Patient', patientName],
+    ['medkit-outline', 'Doctor', appt.doctor || appt.doctorName],
+    ['medical-outline', 'Department', appt.department],
+    ['calendar-outline', 'Date', appt.date],
+    ['time-outline', 'Time', appt.time],
+    ['location-outline', 'Room', appt.room],
+    ['clipboard-outline', 'Visit Type', appt.visitPurpose || 'Consultation'],
+    ['document-text-outline', 'Reference', ref],
+  ];
+
+  const handleDownload = async () => {
+    if (busy) return;
+    setBusy('download');
+    try {
+      const res = await downloadAppointmentPdf(appt, { patientName });
+      if (res?.saved) {
+        setPrompt({
+          visible: true, variant: 'success', icon: 'checkmark-circle',
+          title: 'PDF Downloaded',
+          message: `Your appointment pass was saved to ${res.location}.`,
+          primaryLabel: 'OK', onPrimary: closePrompt,
+        });
+      }
+    } catch (e) {
+      setPrompt({
+        visible: true, variant: 'warning', icon: 'alert-circle',
+        title: 'Download Failed', message: e?.message || 'Could not create the PDF. Please try again.',
+        primaryLabel: 'OK', onPrimary: closePrompt,
+      });
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const handleShare = async () => {
+    if (busy) return;
+    setBusy('share');
+    try {
+      await shareAppointmentPdf(appt, { patientName });
+    } catch (e) {
+      setPrompt({
+        visible: true, variant: 'warning', icon: 'alert-circle',
+        title: 'Share Failed', message: e?.message || 'Could not share the PDF. Please try again.',
+        primaryLabel: 'OK', onPrimary: closePrompt,
+      });
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <ScreenHeader title="Appointment Token" subtitle={appt.department} onBack={() => navigation.goBack()} />
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, paddingBottom: bottomInset + 110 }}>
+        {/* Token + QR */}
+        <LinearGradient colors={[COLORS.primary, COLORS.tealDark || COLORS.secondary]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.tokenCard}>
+          <View style={styles.tokenTop}>
+            <Text style={styles.hospital}>CDA HOSPITAL, ISLAMABAD</Text>
+            <View style={styles.statusPill}>
+              <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+              <Text style={styles.statusText}>{appt.status}</Text>
             </View>
+          </View>
 
-            <Text style={styles.tokenNumber}>{appointment.tokenNo}</Text>
-            <Text style={styles.tokenSubText}>Your position in queue</Text>
+          <Text style={styles.tokenLabel}>TOKEN</Text>
+          <Text style={styles.tokenNumber}>{appt.tokenNo || '-'}</Text>
+          <Text style={styles.tokenMeta}>{appt.date}  ·  {appt.time}</Text>
 
-            <View style={styles.queueInfoRow}>
-              {[{
-              icon: 'people-outline',
-              label: 'Position',
-              value: `#${appointment.queuePosition || 3}`
-            }, {
-              icon: 'time-outline',
-              label: 'Wait Time',
-              value: appointment.estimatedWaitTime || '15 mins'
-            }, {
-              icon: 'medical-outline',
-              label: 'Dept',
-              value: appointment.department || 'Chronic OPD'
-            }].map((item, i, arr) => <React.Fragment key={item.label}>
-                  <View style={styles.queueInfoItem}>
-                    <Ionicons name={item.icon} size={16} color={COLORS.white} />
-                    <Text style={styles.queueInfoLabel}>{item.label}</Text>
-                    <Text style={styles.queueInfoValue}>{item.value}</Text>
-                  </View>
-                  {i < arr.length - 1 && <View style={styles.queueDivider} />}
-                </React.Fragment>)}
+          <View style={styles.qrBox}>
+            {qrSvg
+              ? <SvgXml xml={qrSvg} width={170} height={170} />
+              : <Ionicons name="qr-code-outline" size={90} color={COLORS.primary} />}
+          </View>
+          <Text style={styles.qrHint}>Show this QR at the hospital desk. Scanning it verifies the appointment.</Text>
+        </LinearGradient>
+
+        {/* Details */}
+        <Text style={styles.sectionTitle}>Appointment Details</Text>
+        <View style={styles.card}>
+          {details.map(([icon, label, value], i) => (
+            <View key={label} style={[styles.row, i === details.length - 1 && { borderBottomWidth: 0 }]}>
+              <View style={styles.rowIcon}><Ionicons name={icon} size={17} color={COLORS.primary} /></View>
+              <Text style={styles.rowLabel}>{label}</Text>
+              <Text style={styles.rowValue} numberOfLines={2}>{value || '-'}</Text>
             </View>
-
-            <View style={styles.qrContainer}>
-              <View style={styles.qrBox}>
-                {qrSvg
-                  ? <SvgXml xml={qrSvg} width={120} height={120} />
-                  : <Ionicons name="qr-code-outline" size={60} color={COLORS.white} />}
-              </View>
-              <Text style={styles.qrDesc}>Scan to verify — valid appointment</Text>
-            </View>
-
-            <View style={styles.tokenActions}>
-              <TouchableOpacity style={styles.tokenActionBtn} onPress={handleViewQueue}>
-                <Ionicons name="timer-outline" size={18} color={COLORS.white} />
-                <Text style={styles.tokenActionText}>View Queue</Text>
-              </TouchableOpacity>
-            </View>
-          </LinearGradient>
-        </View>
-
-        {/* Info */}
-        <Text style={styles.sectionTitle}>Appointment Information</Text>
-        <View style={styles.infoCard}>
-          {[['person-outline', 'Doctor', appointment.doctorName], ['medical-outline', 'Specialty', appointment.specialty], ['calendar-outline', 'Date', appointment.date], ['time-outline', 'Time', appointment.time], ['business-outline', 'Location', appointment.hospital], ['document-text-outline', 'Appointment ID', appointment.id], ['clipboard-outline', 'Visit Type', appointment.type || 'Follow-up']].map(([icon, label, value]) => <DetailRow key={label} icon={icon} label={label} value={value} />)}
+          ))}
         </View>
 
         {/* Instructions */}
-        <Text style={[styles.sectionTitle, {
-        marginTop: hp(2)
-      }]}>Important Instructions</Text>
-        <View style={styles.infoCard}>
-          {[['time-outline', 'Arrive 15 minutes before your scheduled time'], ['id-card-outline', 'Bring your CDA Card and CNIC for verification'], ['document-text-outline', 'Carry previous medical records and reports'], ['medkit-outline', 'List of current medications (if any)']].map(([icon, text]) => <View key={text} style={styles.instructionItem}>
-              <Ionicons name={icon} size={18} color={COLORS.primary} />
-              <Text style={styles.instructionText}>{text}</Text>
-            </View>)}
+        <Text style={styles.sectionTitle}>Before You Come</Text>
+        <View style={styles.card}>
+          {[
+            ['time-outline', 'Arrive 15 minutes before your time.'],
+            ['id-card-outline', 'Bring your CNIC and CDA card.'],
+            ['document-text-outline', 'Carry previous reports and prescriptions.'],
+          ].map(([icon, text]) => (
+            <View key={text} style={styles.tip}>
+              <Ionicons name={icon} size={17} color={COLORS.primary} />
+              <Text style={styles.tipText}>{text}</Text>
+            </View>
+          ))}
         </View>
-
-        {/* Buttons */}
-        <View style={styles.btnContainer}>
-          <TouchableOpacity style={styles.downloadBtn} onPress={handleDownloadPdf} disabled={pdfBusy} activeOpacity={0.85}>
-            {pdfBusy
-              ? <Ionicons name="hourglass-outline" size={20} color={COLORS.primary} />
-              : <Ionicons name="download-outline" size={20} color={COLORS.primary} />}
-            <Text style={styles.downloadText}>{pdfBusy ? 'Preparing PDF…' : 'Download PDF'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.rescheduleBtn} onPress={handleReschedule} activeOpacity={0.8}>
-            <LinearGradient colors={[COLORS.primary, COLORS.secondary || '#1A5276']} style={styles.rescheduleGradient} start={{
-            x: 0,
-            y: 0
-          }} end={{
-            x: 1,
-            y: 0
-          }}>
-              <Ionicons name="calendar-outline" size={20} color={COLORS.white} />
-              <Text style={styles.rescheduleText}>Reschedule</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.cancelBtn} onPress={handleCancel} activeOpacity={0.8}>
-            <Ionicons name="close-circle-outline" size={20} color={COLORS.danger || '#E74C3C'} />
-            <Text style={styles.cancelText}>Cancel Appointment</Text>
-          </TouchableOpacity>
-        </View>
-        <View style={{
-        height: hp(2)
-      }} />
       </ScrollView>
-    </SafeAreaView>;
-};
-const DetailRow = ({
-  icon,
-  label,
-  value
-}) => {
-  const {
-    colors: COLORS
-  } = useTheme();
-  const styles = makeStyles(COLORS);
-  return <View style={styles.detailRow}>
-    <View style={[styles.detailIconWrap, {
-      backgroundColor: COLORS.primary + '15'
-    }]}>
-      <Ionicons name={icon} size={20} color={COLORS.primary} />
+
+      {/* Actions */}
+      <View style={[styles.bar, { paddingBottom: bottomInset + 12 }]}>
+        <TouchableOpacity style={[styles.btn, styles.btnOutline]} onPress={handleShare} disabled={!!busy} activeOpacity={0.85}>
+          {busy === 'share'
+            ? <ActivityIndicator color={COLORS.primary} />
+            : <><Ionicons name="share-social-outline" size={19} color={COLORS.primary} /><Text style={[styles.btnText, { color: COLORS.primary }]}>Share PDF</Text></>}
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.btn, styles.btnFill]} onPress={handleDownload} disabled={!!busy} activeOpacity={0.85}>
+          {busy === 'download'
+            ? <ActivityIndicator color="#FFFFFF" />
+            : <><Ionicons name="download-outline" size={19} color="#FFFFFF" /><Text style={[styles.btnText, { color: '#FFFFFF' }]}>Download PDF</Text></>}
+        </TouchableOpacity>
+      </View>
+
+      <ThemedPrompt {...prompt} />
     </View>
-    <View style={styles.detailContent}>
-      <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={styles.detailValue}>{value}</Text>
-    </View>
-  </View>;
-};
-const makeStyles = COLORS => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background
+  );
+}
+
+const makeStyles = (COLORS) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.background },
+  empty: { textAlign: 'center', marginTop: 40, color: COLORS.textSecondary },
+
+  tokenCard: { borderRadius: 24, padding: 20, alignItems: 'center' },
+  tokenTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch' },
+  hospital: { color: 'rgba(255,255,255,0.9)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1 },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFFFFF', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusText: { fontSize: 11.5, fontWeight: '800', color: '#1E293B' },
+  tokenLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '800', letterSpacing: 2, marginTop: 18 },
+  tokenNumber: { color: '#FFFFFF', fontSize: 44, fontWeight: '900', marginTop: 2 },
+  tokenMeta: { color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: '700', marginTop: 4 },
+  qrBox: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 12, marginTop: 18 },
+  qrHint: { color: 'rgba(255,255,255,0.92)', fontSize: 12, textAlign: 'center', marginTop: 12, lineHeight: 17, paddingHorizontal: 10 },
+
+  sectionTitle: { fontSize: 16, fontWeight: '800', color: COLORS.text, marginTop: 24, marginBottom: 12 },
+  card: { backgroundColor: COLORS.card, borderRadius: 18, paddingHorizontal: 14, borderWidth: 1, borderColor: COLORS.border || '#E5E7EB' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: COLORS.border || '#E5E7EB' },
+  rowIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: COLORS.primary + '14', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  rowLabel: { fontSize: 13, color: COLORS.textSecondary, width: 92 },
+  rowValue: { flex: 1, fontSize: 14, fontWeight: '700', color: COLORS.text, textAlign: 'right' },
+  tip: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 },
+  tipText: { flex: 1, fontSize: 13.5, color: COLORS.text },
+
+  bar: {
+    position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 12,
+    paddingHorizontal: 20, paddingTop: 12, backgroundColor: COLORS.background,
+    borderTopWidth: 1, borderTopColor: COLORS.border || '#E5E7EB',
   },
-  scrollContent: {
-    paddingHorizontal: wp(4),
-    paddingBottom: hp(10)
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: wp(4),
-    paddingTop: Platform.OS === 'ios' ? hp(1) : hp(2),
-    paddingBottom: hp(1.5)
-  },
-  iconBtn: {
-    width: wp(10),
-    height: wp(10),
-    borderRadius: wp(3),
-    backgroundColor: COLORS.backgroundSecondary || '#F5F6FA',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  headerTitle: {
-    fontSize: wp(4.5),
-    fontWeight: '700',
-    color: COLORS.text
-  },
-  tokenCard: {
-    borderRadius: wp(5),
-    overflow: 'hidden',
-    marginTop: hp(1),
-    marginBottom: hp(2.5),
-    ...SHADOWS.large
-  },
-  tokenGradient: {
-    padding: wp(5),
-    paddingBottom: wp(3)
-  },
-  tokenHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: hp(1.5)
-  },
-  tokenTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: wp(1.5)
-  },
-  tokenTitle: {
-    color: COLORS.white,
-    fontSize: wp(3),
-    fontWeight: '700',
-    letterSpacing: 1
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: wp(2.5),
-    paddingVertical: hp(0.3),
-    borderRadius: wp(2),
-    gap: wp(1)
-  },
-  statusDot: {
-    width: wp(1.5),
-    height: wp(1.5),
-    borderRadius: wp(0.75)
-  },
-  statusText: {
-    fontSize: wp(2.5),
-    fontWeight: '600'
-  },
-  tokenNumber: {
-    color: COLORS.white,
-    fontSize: wp(14),
-    fontWeight: '900',
-    textAlign: 'center',
-    letterSpacing: 2
-  },
-  tokenSubText: {
-    color: COLORS.white + '80',
-    fontSize: wp(3.2),
-    textAlign: 'center',
-    marginTop: hp(0.2),
-    fontWeight: '500'
-  },
-  queueInfoRow: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.white + '15',
-    borderRadius: wp(3),
-    padding: hp(1.2),
-    marginTop: hp(1.5),
-    marginBottom: hp(1.5)
-  },
-  queueInfoItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: hp(0.2)
-  },
-  queueInfoLabel: {
-    color: COLORS.white + '70',
-    fontSize: wp(2.5),
-    fontWeight: '500'
-  },
-  queueInfoValue: {
-    color: COLORS.white,
-    fontSize: wp(3.5),
-    fontWeight: '700'
-  },
-  queueDivider: {
-    width: 1,
-    height: hp(3.5),
-    backgroundColor: COLORS.white + '20'
-  },
-  qrContainer: {
-    alignItems: 'center',
-    marginTop: hp(0.5)
-  },
-  qrBox: {
-    borderRadius: wp(3),
-    backgroundColor: '#FFFFFF',
-    padding: 12,
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-  qrDesc: {
-    color: COLORS.white + '70',
-    fontSize: wp(2.8),
-    marginTop: hp(0.8),
-    fontWeight: '500'
-  },
-  tokenActions: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: hp(1.5)
-  },
-  tokenActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: wp(1),
-    backgroundColor: COLORS.white + '20',
-    paddingHorizontal: wp(4),
-    paddingVertical: hp(0.6),
-    borderRadius: wp(3)
-  },
-  tokenActionText: {
-    color: COLORS.white,
-    fontSize: wp(3),
-    fontWeight: '600'
-  },
-  sectionTitle: {
-    fontSize: wp(4),
-    fontWeight: '700',
-    color: COLORS.text,
-    marginBottom: hp(1.2),
-    marginLeft: wp(1)
-  },
-  infoCard: {
-    backgroundColor: COLORS.card,
-    borderRadius: wp(4),
-    padding: wp(3.5),
-    borderWidth: 1,
-    borderColor: COLORS.border || '#E8EDF2',
-    ...SHADOWS.small
-  },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: hp(0.8),
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border || '#E8EDF2'
-  },
-  detailIconWrap: {
-    width: wp(9),
-    height: wp(9),
-    borderRadius: wp(2.5),
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: wp(3)
-  },
-  detailContent: {
-    flex: 1
-  },
-  detailLabel: {
-    color: COLORS.textSecondary,
-    fontSize: wp(2.8),
-    fontWeight: '500'
-  },
-  detailValue: {
-    color: COLORS.text,
-    fontSize: wp(3.5),
-    fontWeight: '600',
-    marginTop: hp(0.1)
-  },
-  instructionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: hp(0.6),
-    gap: wp(3),
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border || '#E8EDF2'
-  },
-  instructionText: {
-    flex: 1,
-    color: COLORS.text,
-    fontSize: wp(3.2),
-    lineHeight: hp(2.2)
-  },
-  btnContainer: {
-    marginTop: hp(2),
-    gap: hp(1.5)
-  },
-  rescheduleBtn: {
-    borderRadius: wp(3.5),
-    overflow: 'hidden',
-    ...SHADOWS.button
-  },
-  rescheduleGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: hp(1.8),
-    gap: wp(2)
-  },
-  rescheduleText: {
-    color: COLORS.white,
-    fontSize: wp(4),
-    fontWeight: '700',
-    letterSpacing: 0.5
-  },
-  cancelBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: hp(1.8),
-    borderRadius: wp(3.5),
-    borderWidth: 1.5,
-    borderColor: COLORS.danger || '#E74C3C',
-    gap: wp(2),
-    backgroundColor: (COLORS.danger || '#E74C3C') + '05'
-  },
-  cancelText: {
-    color: COLORS.danger || '#E74C3C',
-    fontSize: wp(4),
-    fontWeight: '700'
-  },
-  downloadBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: hp(1.8),
-    borderRadius: wp(3.5),
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    gap: wp(2),
-    backgroundColor: COLORS.primary + '0D'
-  },
-  downloadText: {
-    color: COLORS.primary,
-    fontSize: wp(4),
-    fontWeight: '700'
-  }
+  btn: { flex: 1, height: 52, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  btnOutline: { borderWidth: 1.5, borderColor: COLORS.primary, backgroundColor: COLORS.card },
+  btnFill: { backgroundColor: COLORS.primary },
+  btnText: { fontSize: 15, fontWeight: '800' },
 });
-export default AppointmentDetailScreen;

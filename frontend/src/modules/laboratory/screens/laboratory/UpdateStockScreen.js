@@ -113,7 +113,7 @@ const { updateInventoryStock } = useLaboratory();
       );
       return;
     }
-    // BUG FIX: "Stock Updated" was shown even when the server call failed
+    // "Stock Updated" was shown even when the server call failed
     // (the update wasn't awaited).
     try {
       await updateInventoryStock(item.id, Number(quantity));

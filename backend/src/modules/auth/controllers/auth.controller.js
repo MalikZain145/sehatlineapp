@@ -1,8 +1,6 @@
 // Auth controller — signup, login, fingerprint, logout, heartbeat, me.
 
 const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Session = require('../models/Session');
@@ -10,7 +8,7 @@ const { createSession } = require('../services/auth.service');
 const { validateSignup, validateLogin } = require('../validations/auth.validation');
 const emailService = require('../../../services/email.service');
 const logger = require('../../../utils/logger');
-const { isValidCnicToken, cnicTokenNeedsReview, isValidCnicQrToken } = require('../../../utils/cnicToken');
+const { isValidCnicQrToken } = require('../../../utils/cnicToken');
 
 // A throwaway bcrypt hash used to equalize login timing when the account
 // doesn't exist (so response time can't be used to enumerate accounts).
@@ -59,56 +57,13 @@ async function signup(req, res, next) {
       });
     }
 
-    // CNIC image paths (uploaded via /cnic/verify beforehand, passed back here)
-    const cnicFrontImage = req.body.cnicFrontImage || '';
-    const cnicBackImage = req.body.cnicBackImage || '';
-
-    // Do NOT trust `cnicVerified` from the body — anyone can send true.
-    //
-    // Two forms of proof, both minted only by our own /cnic/verify:
-    //   • Local: /cnic/verify deletes the uploaded file on reject, so an image
-    //     still on disk is proof it passed. Confirm both sides survived and the
-    //     paths look like ones we issued (no traversal / crafted names).
-    //   • Serverless (Vercel): /tmp is ephemeral and per-instance, so the file
-    //     can't survive to here. /cnic/verify instead returns a short-lived
-    //     HMAC token we validate statelessly.
-    const uploadsDir = path.join(__dirname, '../../../../uploads');
-    const isVerifiedImage = (p, side) => {
-      if (!p || typeof p !== 'string') return false;
-      // Serverless proof: a signed, unexpired verification token.
-      if (isValidCnicToken(p, side)) return true;
-      // Local proof: the uploaded image is still on disk.
-      const name = path.basename(p);
-      // Reject traversal and anything that isn't a plain filename.
-      if (name !== p.replace(/^\/uploads\//, '')) return false;
-      if (name.includes('..') || name.includes('/') || name.includes('\\')) return false;
-      try {
-        return fs.existsSync(path.join(uploadsDir, name));
-      } catch (e) {
-        return false;
-      }
-    };
-
-    // The app scans the BACK of the CNIC (its QR code carries the CNIC number).
-    // A front photo is optional; if one is sent it must be a verified one too.
-    const imagesValid = !!cnicBackImage && isVerifiedImage(cnicBackImage, 'back') &&
-      (!cnicFrontImage || isVerifiedImage(cnicFrontImage, 'front'));
-    // Live QR scan (the current app flow): a signed token from /cnic/verify-qr,
-    // valid only for this exact CNIC number.
+    // CNIC proof: a short-lived signed token from /cnic/verify-qr (live QR
+    // scan on the back of the CNIC), valid only for this exact CNIC number.
+    // Never trust a `cnicVerified` flag sent by the client.
     const qrVerified = isValidCnicQrToken(req.body.cnicQrToken, cnic);
-    // A side that OCR could not confirm was accepted for MANUAL REVIEW; its
-    // proof carries a review mark (signed token, or a "review-" file name).
-    const needsReview = (p) => cnicTokenNeedsReview(p) || path.basename(String(p)).startsWith('review-');
-    const reviewRequired = imagesValid &&
-      ((cnicFrontImage && needsReview(cnicFrontImage)) || needsReview(cnicBackImage));
-    const cnicVerified = qrVerified || (imagesValid && !reviewRequired);
-
-    // The scanned back of the CNIC is required (captured + checked in the app).
-    // Set CNIC_REQUIRE_IMAGES=false to make it optional again.
-    const requireImages = String(process.env.CNIC_REQUIRE_IMAGES || 'true').toLowerCase() !== 'false';
-    if (requireImages && !qrVerified && !imagesValid) {
-      logger.warn(`Signup rejected — CNIC not verified (${email})`);
-      return fail(res, 422, 'Please scan the back side of your CNIC before creating an account.', 'CNIC_NOT_VERIFIED');
+    if (!qrVerified) {
+      logger.warn(`Signup rejected - CNIC not verified (${email})`);
+      return fail(res, 422, 'Please scan the QR code on the back of your CNIC before creating an account.', 'CNIC_NOT_VERIFIED');
     }
     const user = await User.create({
       name,
@@ -120,17 +75,11 @@ async function signup(req, res, next) {
       cdaCard: cdaCard ? (cdaCard.endsWith('-RB') ? cdaCard : `${cdaCard}-RB`) : '',
       dob: dob || '',
       address: address || '',
-      // Only keep image refs that WE issued (never store arbitrary strings).
-      cnicFrontImage: imagesValid ? (cnicFrontImage || '') : '',
-      cnicBackImage: imagesValid ? cnicBackImage : '',
-      cnicVerified,
-      cnicReviewRequired: !qrVerified && reviewRequired,
+      cnicVerified: true,
+      cnicReviewRequired: false,
       cnicUploadedAt: new Date(),
       accountStatus: 'active',
-      // Verified straight away when the CNIC passed OCR and matched the typed
-      // details. A card under manual review shows "Verification Pending" until
-      // the auto-verify window in settings.controller (maybeAutoVerify) ends.
-      isVerified: qrVerified || !reviewRequired,
+      isVerified: true,
     });
 
     logger.db('INSERT', 'User', `patient ${user.email}`);

@@ -11,6 +11,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as DocumentPicker from 'expo-document-picker';
+import AdminHeader from '../components/AdminHeader';
 import { useTheme } from '../../../context/ThemeContext';
 import { SkeletonList, SkeletonScreen } from '../../../components/ui/Skeleton';
 import useMinLoading from '../../../hooks/useMinLoading';
@@ -122,10 +123,9 @@ export default function ManagePharmacistsScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}><TouchableOpacity style={styles.hBtn} onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={24} color={COLORS.primary} /></TouchableOpacity><Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.text }}>Manage Pharmacists</Text></View>
-        <TouchableOpacity style={styles.hBtn} onPress={() => setShowBulk(true)}><Ionicons name="cloud-upload-outline" size={22} color={COLORS.primary} /></TouchableOpacity>
-      </View>
+      <AdminHeader title="Manage Pharmacists" subtitle="Pharmacy and laboratory staff"
+        right={<TouchableOpacity style={styles.hBtn} onPress={() => setShowBulk(true)}><Ionicons name="cloud-upload-outline" size={22} color="#FFFFFF" /></TouchableOpacity>}
+      />
 
       <View style={styles.searchRow}>
         <View style={styles.searchBox}>

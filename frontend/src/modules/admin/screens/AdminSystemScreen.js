@@ -1,8 +1,7 @@
-// AdminSystemScreen — the live operations monitor. Shows, in real time, the
-// queue-model figures the app runs on (M/M/s utilization, average wait,
-// expected queue length per department), today's throughput, live traffic and
-// app health, plus the algorithm record. Auto-refreshes every few seconds while
-// on screen, and immediately on any admin socket event. Also exports the data.
+// AdminSystemScreen - live operations monitor: per-department queue load
+// (utilization, average wait, queue length), today's throughput, live traffic
+// and app health. Refreshes every few seconds while focused and on any admin
+// socket event. Also exports the data as an Excel backup.
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -16,6 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import AdminHeader from '../components/AdminHeader';
 import { useTheme } from '../../../context/ThemeContext';
 import adminService from '../services/adminService';
 import { onAdminUpdate } from '../../../services/socket';
@@ -137,31 +137,27 @@ export default function AdminSystemScreen({ navigation }) {
     <View style={styles.container}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
-      {/* Header with sidebar + live dot */}
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={24} color={COLORS.primary} />
-          </TouchableOpacity>
-          <View style={{ alignItems: 'flex-start' }}>
-            <Text style={styles.headerTitle}>System Monitor</Text>
-            <View style={styles.liveRow}>
-              <View style={[styles.liveDot, { backgroundColor: statusColor }]} />
-              <Text style={styles.liveText}>
-                Live · {updatedAt ? updatedAt.toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
-              </Text>
-            </View>
+      <AdminHeader
+        title="System Monitor"
+        subtitle={(
+          <View style={styles.liveRow}>
+            <View style={[styles.liveDot, { backgroundColor: statusColor }]} />
+            <Text style={[styles.liveText, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>
+              Live · {updatedAt ? updatedAt.toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-'}
+            </Text>
           </View>
-        </View>
-        <View style={{ flexDirection: 'row' }}>
-          <TouchableOpacity style={styles.iconBtn} onPress={handleRestart} disabled={restarting}>
-            {restarting ? <ActivityIndicator size="small" color={COLORS.danger} /> : <Ionicons name="power" size={23} color={COLORS.danger} />}
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} onPress={exportData} disabled={exporting}>
-            {exporting ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name="download-outline" size={24} color={COLORS.primary} />}
-          </TouchableOpacity>
-        </View>
-      </View>
+        )}
+        right={(
+          <View style={{ flexDirection: 'row' }}>
+            <TouchableOpacity style={styles.iconBtn} onPress={handleRestart} disabled={restarting}>
+              {restarting ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Ionicons name="power" size={23} color="#FFFFFF" />}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.iconBtn} onPress={exportData} disabled={exporting}>
+              {exporting ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Ionicons name="download-outline" size={24} color="#FFFFFF" />}
+            </TouchableOpacity>
+          </View>
+        )}
+      />
 
       {loading ? (
         <SkeletonScreen cards={2} topInset={false} />
@@ -241,7 +237,7 @@ export default function AdminSystemScreen({ navigation }) {
           </View>
 
           {/* Queue models per department */}
-          <Text style={styles.sectionTitle}>Queue Model (M/M/s · live)</Text>
+          <Text style={styles.sectionTitle}>Department Queues</Text>
           {(data?.departments || []).map((d) => (
             <View key={d.department} style={styles.depCard}>
               <View style={styles.depHead}>
@@ -268,24 +264,6 @@ export default function AdminSystemScreen({ navigation }) {
               </View>
             </View>
           ))}
-
-          {/* Algorithm record */}
-          {!!data?.algorithm && (
-            <>
-              <Text style={styles.sectionTitle}>Algorithm</Text>
-              <View style={styles.algoCard}>
-                <Text style={styles.algoModel}>{data.algorithm.model}</Text>
-                <Text style={styles.algoNote}>{data.algorithm.note}</Text>
-                <Text style={styles.algoLadderTitle}>Priority ladder</Text>
-                {data.algorithm.priorityLadder.map((p, i) => (
-                  <View key={i} style={styles.ladderRow}>
-                    <View style={styles.ladderDot} />
-                    <Text style={styles.ladderText}>{p}</Text>
-                  </View>
-                ))}
-              </View>
-            </>
-          )}
 
           <TouchableOpacity style={styles.exportBtn} onPress={exportData} disabled={exporting} activeOpacity={0.85}>
             {exporting ? <ActivityIndicator color="#FFF" /> : (
@@ -383,14 +361,6 @@ const makeStyles = (COLORS) => StyleSheet.create({
   depMini: { width: '33.3%', marginBottom: 12 },
   depMiniValue: { fontSize: 16, fontWeight: '800', color: COLORS.text },
   depMiniLabel: { fontSize: 11, color: COLORS.textLight, marginTop: 1 },
-
-  algoCard: { backgroundColor: COLORS.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: COLORS.border || '#E5E7EB' },
-  algoModel: { fontSize: 14.5, fontWeight: '800', color: COLORS.primary },
-  algoNote: { fontSize: 12.5, color: COLORS.textSecondary, marginTop: 6, lineHeight: 18 },
-  algoLadderTitle: { fontSize: 12.5, fontWeight: '700', color: COLORS.text, marginTop: 14, marginBottom: 8 },
-  ladderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  ladderDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.primary },
-  ladderText: { fontSize: 12.5, color: COLORS.text },
 
   exportBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: COLORS.primary, borderRadius: 14, paddingVertical: 15, marginTop: 20 },
   exportBtnText: { color: '#FFF', fontWeight: '800', fontSize: 14 },

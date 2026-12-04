@@ -3,7 +3,7 @@
 // Layout: borderless menu + bell flanking the centred brand mark, a
 // horizontally scrolling ambient stat strip, then the patient's LIVE
 // QUEUES (only rendered when they actually have one in flight — a chronic
-// token and/or a cardiology appointment for today), a spotlight on the
+// token and/or a doctor appointment for today), a spotlight on the
 // Blood Donor Network, and finally the essential "Hospital Services" grid.
 //
 // Lab / Pharmacy / Doctors quick-tiles were removed: a chronic-care queue
@@ -95,7 +95,7 @@ export default function HomeScreen({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   // Every live queue the patient is currently in — chronic token and/or a
-  // cardiology appointment today. Empty ⇒ nothing renders (queues vanish the
+  // doctor appointment today. Empty ⇒ nothing renders (queues vanish the
   // moment the journey/appointment is over).
   const [queues, setQueues] = useState([]);
   const [bloodStats, setBloodStats] = useState({
@@ -146,7 +146,7 @@ export default function HomeScreen({
   }, []);
 
   // Pull BOTH live queues the patient can be in: the chronic OPD token and
-  // today's cardiology appointment. Whatever is active becomes a card.
+  // today's doctor appointment. Whatever is active becomes a card.
   const fetchQueues = useCallback(async () => {
     const next = [];
 
@@ -189,10 +189,10 @@ export default function HomeScreen({
         next.push({
           key: 'cardio',
           type: 'appointment',
-          label: 'Cardiology Appointment',
+          label: 'Doctor Appointment',
           // System token number (the slot time used to be shown as the token).
           code: res.appointment.tokenNumber || res.appointment.time,
-          department: res.appointment.doctorName || 'Cardiology',
+          department: res.appointment.doctorName || 'OPD',
           stage: res.isNext ? 'You are next' : 'Scheduled',
           ahead: res.ahead ?? 0,
           isNext: res.isNext,

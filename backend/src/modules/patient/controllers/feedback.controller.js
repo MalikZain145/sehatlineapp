@@ -24,7 +24,7 @@ async function findPendingFeedback(userId) {
     user: userId, status: 'completed', 'assignedDoctor.name': { $ne: '' },
   }).sort({ completedAt: -1 }).lean();
 
-  // Most recent completed cardiology appointment.
+  // Most recent completed doctor appointment.
   const cardio = await Appointment.findOne({
     user: userId, status: 'completed',
   }).sort({ updatedAt: -1 }).lean();
@@ -46,7 +46,7 @@ async function findPendingFeedback(userId) {
       visitType: 'cardiology', visitId: String(cardio._id),
       doctorId: cardio.doctorId || '',
       doctorName: cardio.doctorName || 'the doctor',
-      department: 'Cardiology',
+      department: String(cardio.department || 'OPD').replace(/^\w/, (c) => c.toUpperCase()),
       date: cardio.updatedAt,
     };
   }

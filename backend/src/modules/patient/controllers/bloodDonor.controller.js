@@ -29,7 +29,7 @@ const REQUEST_LIFETIME_DAYS = 3;
 const URGENCY_RANK = { critical: 0, urgent: 1, normal: 2 };
 
 // Requests whose expiry has passed but are still 'active' → mark expired.
-// Same lazy-transition pattern as the health tips / cardiology appointments.
+// Same lazy-transition pattern as the health tips / doctor appointments.
 async function expireStale() {
   await BloodRequest.updateMany(
     { status: 'active', expiresAt: { $lt: new Date() } },

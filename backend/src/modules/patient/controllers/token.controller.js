@@ -22,7 +22,6 @@ const { mmsMetrics } = require('../services/queue.engine');
 // Fallback per-patient service time (minutes) and default doctors per dept.
 // Doctors here are FAST (a chronic follow-up is a few minutes) — the real value
 // is MEASURED from actual consultations below and overrides these.
-const SERVICE_MIN = { chronic_opd: 6, pharmacy: 6, laboratory: 12 };
 const DEFAULT_SERVERS = { chronic_opd: 4, pharmacy: 2, laboratory: 2 };
 
 // How many servers (doctors on duty) are serving a department right now.
@@ -34,36 +33,7 @@ async function serversFor(department) {
   return DEFAULT_SERVERS[department] || 2;
 }
 
-// ADAPTIVE service time: measure how long doctors ACTUALLY take from recent
-// consultations (time from "started consultation" to the next stage change).
-// Cached for 5 min so the estimate self-tunes without hammering the DB.
-const _svcCache = {};
-async function measureServiceMin(department, fallback) {
-  const recent = await Token.find({ 'history.note': /started consultation/i })
-    .sort({ updatedAt: -1 }).limit(120).select('history').lean();
-  const durations = [];
-  for (const t of recent) {
-    const h = t.history || [];
-    const i = h.findIndex((e) => /started consultation/i.test(e.note || ''));
-    if (i >= 0 && h[i + 1]) {
-      const mins = (new Date(h[i + 1].at) - new Date(h[i].at)) / 60000;
-      if (mins > 0.3 && mins < 90) durations.push(mins);
-    }
-  }
-  if (!durations.length) return fallback;
-  const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
-  return Math.max(1, Math.round(avg * 10) / 10);
-}
-async function getServiceMin(department) {
-  const fallback = SERVICE_MIN[department] || 6;
-  if (department !== 'chronic_opd') return fallback; // only the OPD is measured today
-  const c = _svcCache[department];
-  if (c && Date.now() - c.at < 5 * 60 * 1000) return c.val;
-  let val = fallback;
-  try { val = await measureServiceMin(department, fallback); } catch (e) { /* keep fallback */ }
-  _svcCache[department] = { val, at: Date.now() };
-  return val;
-}
+const { getServiceMin } = require('../services/consultPace');
 
 // M/M/s-informed wait: with s doctors each ~serviceMin, a patient at queue
 // position p waits ceil((p-1)/s) service cycles.
@@ -71,7 +41,7 @@ function estimateWaitMin(position, s, serviceMin) {
   const cycles = Math.max(0, Math.ceil((Number(position || 1) - 1) / Math.max(1, s)));
   return Math.round(cycles * serviceMin);
 }
-const { scorePatient, buildPatient } = require('../../../services/priority.ml.service');
+const { scorePatient, buildPatient } = require('../../../services/priority.dl.service');
 const { listConditions, doctorForCondition, defaultMedsFor } = require('../services/chronic.config');
 const { findPendingFeedback } = require('./feedback.controller');
 const logger = require('../../../utils/logger');
@@ -196,7 +166,7 @@ async function generateToken(req, res, next) {
       return res.status(403).json({
         success: false,
         code: 'NOT_CHRONIC',
-        message: 'The Chronic OPD is for registered chronic patients only. Please ask your doctor or the administration to enable chronic care for your account.',
+        message: 'The Chronic OPD is for registered chronic patients only. You can book a regular doctor appointment instead.',
       });
     }
 
@@ -263,9 +233,9 @@ async function generateToken(req, res, next) {
       }
     }
 
-    // RULE: can't take a chronic token if a cardiology appointment exists at
+    // RULE: can't take a chronic token if a doctor appointment exists at
     // the same date+time (clash is per date+time). Since a token is for "now",
-    // block if there's a cardiology appointment booked for today at a time
+    // block if there's a doctor appointment booked for today at a time
     // within the next hour window. (Simple same-day guard.)
     const Appointment = require('../models/Appointment');
     const todayStr = localDateStr();
@@ -276,7 +246,7 @@ async function generateToken(req, res, next) {
       return res.status(409).json({
         success: false,
         code: 'CARDIO_CLASH',
-        message: `You have a cardiology appointment today at ${todaysCardio.time}. Please attend it or reschedule before taking a chronic token.`,
+        message: `You have a doctor appointment today at ${todaysCardio.time}. Please attend it or reschedule before taking a chronic token.`,
       });
     }
 
@@ -307,11 +277,9 @@ async function generateToken(req, res, next) {
 
     const priority = computePriority({ age, conditions, isPregnant, disability, isFollowUp });
 
-    // AI/ML triage score using the patient's most recent vitals (falls back to
-    // the transparent rule score if the ML service is down). This is what lets
-    // the queue put critical-vitals + elderly patients ahead automatically.
-    // priority.score is on the legacy 50-1100 rule scale; tokens are stored on
-    // the 0-100 triage scale (same as scorePatient) so they sort together.
+    // DL triage score from the patient's latest vitals (falls back to the rule
+    // score if the DL service is down), so critical and elderly patients move
+    // ahead automatically. Tokens are stored on the 0-100 triage scale.
     let priorityScore = Math.min(100, Math.round(priority.score / 11));
     let priorityLevel = priority.level;
     try {
@@ -322,14 +290,8 @@ async function generateToken(req, res, next) {
       priorityLevel = s.level;
     } catch (e) { /* keep rule score */ }
 
-    // Guarantee the follow-up boost even when the ML score is used: a reports
-    // review is prioritised over standard patients (but stays below any higher
-    // clinical priority the ML/rules already assigned).
-    //
-    // BUG FIX: scorePatient() returns a 0-100 score, but this used to clamp
-    // follow-ups up to LEVEL_SCORE.high (=700, the old rule scale) — which put
-    // every follow-up AHEAD of genuinely critical patients (85-100). Use the
-    // 0-100 "high" threshold instead so critical patients still go first.
+    // A lab-report follow-up is served before standard patients but never
+    // ahead of a higher clinical priority.
     const FOLLOWUP_FLOOR = 65; // = 'high' on the 0-100 triage scale
     if (isFollowUp && priorityScore < FOLLOWUP_FLOOR) {
       priorityScore = FOLLOWUP_FLOOR;
@@ -818,5 +780,5 @@ async function getQueuesSummary(req, res, next) {
 module.exports = {
   generateToken, getActiveToken, getQueue, advanceToken, getStats, callNext, getQueuesSummary, getChronicConfig,
   // Exposed for integration tests — the exact live queue helpers.
-  _internals: { serversFor, estimateWaitMin, measureServiceMin, getServiceMin, recomputePositions, computeStats },
+  _internals: { serversFor, estimateWaitMin, getServiceMin, recomputePositions, computeStats },
 };

@@ -134,11 +134,11 @@ const DoctorScheduleScreen = ({
       const waitingCount = todayWaitingList.length;
       setTodayWaiting(waitingCount);
 
-      // ✅ Total = Completed + Waiting
+      // Total = Completed + Waiting
       const total = completedCount + waitingCount;
       setTodayTotal(total);
 
-      // ✅ Progress percentage
+      // Progress percentage
       const percent = total > 0 ? Math.round(completedCount / total * 100) : 0;
       setProgressPercent(percent);
     } catch (error) {

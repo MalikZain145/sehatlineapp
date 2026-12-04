@@ -1,7 +1,7 @@
 // DoctorFeedback — the patient's rating of a doctor after a completed visit.
 //
 // After a doctor visit finishes (a completed Chronic OPD token, or a
-// completed cardiology appointment), the patient is asked — before they can
+// completed doctor appointment), the patient is asked — before they can
 // book their NEXT visit — how it went: a star rating, whether the doctor
 // harassed/bothered them or charged extra, and free notes. This is an
 // accountability channel the admin can review.

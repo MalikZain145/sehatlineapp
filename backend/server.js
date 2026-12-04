@@ -9,7 +9,7 @@ const os = require('os');
 const http = require('http');
 const env = require('./src/config/env');
 const { connectDB, printSchemas } = require('./src/config/db');
-const { startMlService } = require('./src/services/mlProcess');
+const { startDlService } = require('./src/services/dlProcess');
 const logger = require('./src/utils/logger');
 
 // Socket.IO is optional — if it isn't installed yet, the app still runs
@@ -76,10 +76,20 @@ async function start() {
     console.warn('\x1b[33m[seed] Auto-seed skipped:', e.message, '\x1b[0m');
   }
 
-  // Bring the Python priority ML service up alongside Node (best-effort).
+  // Make sure all 16 OPD doctors (2 per chronic condition) exist, also on
+  // databases that were seeded before they were added. Never overwrites edits.
+  try {
+    const { ensureOpdDoctors } = require('./seed/seed-doctors');
+    const added = await ensureOpdDoctors();
+    if (added) console.log(`\x1b[32m[seed] Added ${added} OPD doctor(s).\x1b[0m`);
+  } catch (e) {
+    console.warn('\x1b[33m[seed] OPD doctor check skipped:', e.message, '\x1b[0m');
+  }
+
+  // Start the Python deep-learning triage service alongside Node (best-effort).
   // Under cluster mode the PRIMARY starts it once, so workers skip it here.
   const cluster = require('cluster');
-  if (!cluster.isWorker) startMlService(logger);
+  if (!cluster.isWorker) startDlService(logger);
 
   const lanIp = getLanIp();
 

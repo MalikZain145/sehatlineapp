@@ -1,21 +1,17 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, StatusBar, Dimensions, ActivityIndicator, Alert, Animated, RefreshControl, Platform, Share, Modal, Image } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, StatusBar, Dimensions, ActivityIndicator, Alert, Animated, RefreshControl, Platform, Image } from 'react-native';
 // SafeAreaView from react-native is deprecated; this one handles notches
 // and the Android gesture bar correctly.
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SkeletonList } from '../../../components/ui/Skeleton';
-import BottomSheet from '../../../components/ui/BottomSheet';
 import useMinLoading from '../../../hooks/useMinLoading';
 import { LinearGradient } from 'expo-linear-gradient';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SHADOWS, COLORS } from '../../../theme'; // COLORS = static palette for module-scope config; components shadow it via useTheme()
 import { showConfirm } from '../../../components/confirm';
 import appointmentService from '../services/appointmentService';
 import { useTheme } from "../../../context/ThemeContext";
 import { useSession } from "../../../context/SessionContext";
-import { SvgXml } from "react-native-svg";
-import { downloadAppointmentPdf, appointmentQrSvg } from "../services/appointmentPdf";
 const {
   width,
   height
@@ -92,6 +88,11 @@ const to12h = t => {
   if (!Number.isFinite(h)) return t || '';
   return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
 };
+// Backend department key -> display label ('pulmonology' -> 'Pulmonology').
+const deptLabel = d => {
+  const s = String(d || 'OPD');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 // Backend status → display label.
 const STATUS_LABEL = {
   booked: 'Confirmed',
@@ -107,21 +108,6 @@ const getStatusCfg = s => STATUS_CFG[s] || {
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-const getRoomForDept = d => ({
-  'Chronic OPD': 'Room 204 - OPD Block, 2nd Floor',
-  'Pharmacy': 'Pharmacy Wing - Counter 3, Ground Floor',
-  'Laboratory': 'Lab 05 - Ground Floor, East Wing'
-})[d] || 'Room 204 - OPD Block';
-const getWaitTime = d => ({
-  'Chronic OPD': '15-20 mins',
-  'Pharmacy': '5-10 mins',
-  'Laboratory': '20-30 mins'
-})[d] || '10-15 mins';
-const getDoctorForDept = d => ({
-  'Chronic OPD': 'Dr. Sarah Ahmed',
-  'Pharmacy': 'Pharmacy Staff',
-  'Laboratory': 'Lab Technician'
-})[d] || 'Medical Staff';
 
 // ─── Date/Time parser ─────────────────────────────────────────────────────────
 const parseAppointmentDateTime = item => {
@@ -164,23 +150,15 @@ const AppointmentListScreen = ({
   } = useTheme();
   const { user } = useSession();
   const styles = makeStyles(COLORS);
-  const [pdfBusy, setPdfBusy] = useState(false);
   const [activeTab, setActiveTab] = useState('upcoming');
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useMinLoading(true);
   const [refreshing, setRefreshing] = useState(false);
   const [highlightToken, setHighlightToken] = useState(null);
-  const [tokenModalApp, setTokenModalApp] = useState(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   // ── Lifecycle ────────────────────────────────────────────────────────────────
   useEffect(() => {
-    const debugStorage = async () => {
-      const raw = await AsyncStorage.getItem('appointments');
-      console.log('📦 Stored appointments:', raw);
-      console.log('🔍 Route params:', route?.params);
-    };
-    debugStorage();
     const unsubscribe = navigation.addListener('focus', () => {
       loadAllData();
     });
@@ -221,8 +199,8 @@ const AppointmentListScreen = ({
       const formatted = all.map(app => ({
         id: app._id,
         patientName: 'You',
-        department: app.department === 'cardiology' ? 'Cardiology' : app.department,
-        doctor: app.doctorName || getDoctorForDept(app.department),
+        department: deptLabel(app.department),
+        doctor: app.doctorName || 'Doctor',
         date: app.date,
         // 12-hour label from the backend ("2:30 PM"); raw 'HH:mm' kept for sorting.
         time: app.timeLabel || to12h(app.time),
@@ -232,7 +210,7 @@ const AppointmentListScreen = ({
         tokenNo: app.tokenNumber || '—',
         status: STATUS_LABEL[app.status] || app.status,
         visitPurpose: app.reason || 'Consultation',
-        room: app.room || 'Cardiology OPD',
+        room: app.room || 'OPD Block',
         // Real queue numbers from the backend (were Math.random()).
         waitingTime: app.estWaitMin != null ? (app.estWaitMin === 0 ? 'You are next' : `~${app.estWaitMin} mins`) : '—',
         queuePosition: app.position ?? '—',
@@ -274,7 +252,7 @@ const AppointmentListScreen = ({
   }, []);
   const filteredAndSortedAppointments = useMemo(() => {
     const filtered = appointments.filter(activeTab === 'upcoming' ? isUpcoming : isPast);
-    // ✅ Sort by newest first
+    // Sort by newest first
     return filtered.sort(sortByNewest);
   }, [appointments, activeTab, isUpcoming, isPast, sortByNewest]);
   const upcomingCount = useMemo(() => appointments.filter(isUpcoming).length, [appointments, isUpcoming]);
@@ -305,17 +283,6 @@ const AppointmentListScreen = ({
         }
       }
     });
-  }, []);
-  const handleShare = useCallback(async item => {
-    try {
-      const msg = `🏥 CDA HOSPITAL - ${item.department}\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `👤 Patient: ${item.patientName}\n` + `🎫 Token: ${item.tokenNo}\n` + `📅 Date: ${item.date}\n` + `⏰ Time: ${item.time}\n` + `📍 ${item.room}\n` + `👨‍⚕️ ${item.doctor}\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `CDA Hospital Islamabad`;
-      await Share.share({
-        message: msg,
-        title: 'Appointment Token'
-      });
-    } catch (e) {
-      Alert.alert('Error', 'Unable to share token');
-    }
   }, []);
   const onRefresh = async () => {
     setRefreshing(true);
@@ -410,29 +377,17 @@ const AppointmentListScreen = ({
             </View>
           </View>
 
-          {upcoming && <View style={styles.waitRow}>
-              <Text style={styles.waitText}>⏳ Wait: {item.waitingTime}</Text>
-              <Text style={styles.waitText}>📍 Pos: #{item.queuePosition}</Text>
-            </View>}
-
           {!!item.visitPurpose && <View style={styles.purposeRow}>
               <Ionicons name="document-text-outline" size={13} color={COLORS.textSecondary} />
               <Text style={styles.purposeText} numberOfLines={2}>{item.visitPurpose}</Text>
             </View>}
 
           <View style={styles.actionRow}>
-            <TouchableOpacity style={[styles.actionBtn, styles.actionBtnPrimary]} onPress={() => setTokenModalApp(item)} activeOpacity={0.8}>
+            <TouchableOpacity style={[styles.actionBtn, styles.actionBtnPrimary]} onPress={() => navigation.navigate('AppointmentDetailScreen', { appointment: item })} activeOpacity={0.8}>
               <Ionicons name="qr-code-outline" size={14} color={COLORS.primary} />
               <Text style={[styles.actionBtnText, {
               color: COLORS.primary
             }]}>View Token</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={[styles.actionBtn, styles.actionBtnSecondary]} onPress={() => handleShare(item)} activeOpacity={0.8}>
-              <Ionicons name="share-outline" size={14} color={COLORS.textSecondary} />
-              <Text style={[styles.actionBtnText, {
-              color: COLORS.textSecondary
-            }]}>Share</Text>
             </TouchableOpacity>
 
             {upcoming && <TouchableOpacity style={[styles.actionBtn, styles.actionBtnDanger]} onPress={() => handleCancelAppointment(item)} activeOpacity={0.8}>
@@ -444,7 +399,7 @@ const AppointmentListScreen = ({
           </View>
         </View>
       </Animated.View>;
-  }, [highlightToken, isUpcoming, fadeAnim, handleCancelAppointment, handleShare, setTokenModalApp]);
+  }, [highlightToken, isUpcoming, fadeAnim, handleCancelAppointment, navigation]);
 
   // ── Empty ─────────────────────────────────────────────────────────────────────
   const renderEmpty = () => <View style={styles.emptyContainer}>
@@ -458,78 +413,6 @@ const AppointmentListScreen = ({
         {activeTab === 'upcoming' ? 'You have no scheduled appointments for today or future.' : 'Your past appointments will appear here.'}
       </Text>
     </View>;
-
-  // ── Token Modal ───────────────────────────────────────────────────────────────
-  const renderTokenModal = () => {
-    if (!tokenModalApp) return null;
-    const deptCfg = getDeptCfg(tokenModalApp.department);
-    const qrSvg = appointmentQrSvg(tokenModalApp);
-    return <BottomSheet visible={!!tokenModalApp} onClose={() => setTokenModalApp(null)} overlayStyle={styles.modalOverlay} sheetStyle={styles.modalContent}>
-            <TouchableOpacity style={styles.modalClose} onPress={() => setTokenModalApp(null)}>
-              <Ionicons name="close" size={22} color={COLORS.text} />
-            </TouchableOpacity>
-
-            <LinearGradient colors={[deptCfg.color, deptCfg.color + 'BB']} style={styles.modalTokenCard}>
-              <Text style={styles.modalHospital}>{'CDA HOSPITAL\nISLAMABAD'}</Text>
-              <View style={styles.modalDivider} />
-              <Text style={styles.modalTokenNumber}>{tokenModalApp.tokenNo}</Text>
-              <Text style={styles.modalDeptName}>{tokenModalApp.department}</Text>
-
-              <View style={styles.modalDetailsBox}>
-                {[['Patient', tokenModalApp.patientName], ['Doctor', tokenModalApp.doctor], ['Date', tokenModalApp.date], ['Time', tokenModalApp.time], ['Room', tokenModalApp.room]].map(([label, value]) => <View key={label} style={styles.modalDetailRow}>
-                    <Text style={styles.modalDetailLabel}>{label}:</Text>
-                    <Text style={styles.modalDetailValue} numberOfLines={1}>{value}</Text>
-                  </View>)}
-              </View>
-
-              <View style={styles.qrBox}>
-                {qrSvg ? (
-                  <View style={styles.qrWhite}>
-                    <SvgXml xml={qrSvg} width={118} height={118} />
-                  </View>
-                ) : (
-                  <Ionicons name="qr-code-outline" size={60} color="rgba(255,255,255,0.9)" />
-                )}
-                <Text style={styles.qrHint}>Scan to verify appointment</Text>
-              </View>
-            </LinearGradient>
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={[styles.modalActionBtn, {
-              borderColor: COLORS.primary
-            }]} onPress={() => {
-              setTokenModalApp(null);
-              handleShare(tokenModalApp);
-            }}>
-                <Ionicons name="share-outline" size={18} color={COLORS.primary} />
-                <Text style={[styles.modalActionText, {
-                color: COLORS.primary
-              }]}>Share</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalActionBtn, {
-              backgroundColor: COLORS.primary,
-              borderColor: COLORS.primary
-            }]} disabled={pdfBusy} onPress={async () => {
-              const appt = tokenModalApp;
-              setPdfBusy(true);
-              try {
-                await downloadAppointmentPdf(appt, { patientName: user?.name });
-              } catch (e) {
-                Alert.alert('Download failed', e?.message || 'Could not create the PDF. Please try again.');
-              } finally {
-                setPdfBusy(false);
-              }
-            }}>
-                {pdfBusy
-                  ? <ActivityIndicator size="small" color={COLORS.white} />
-                  : <Ionicons name="download-outline" size={18} color={COLORS.white} />}
-                <Text style={[styles.modalActionText, {
-                color: COLORS.white
-              }]}>{pdfBusy ? 'Preparing…' : 'Download PDF'}</Text>
-              </TouchableOpacity>
-            </View>
-      </BottomSheet>;
-  };
 
   // Back: if there is no screen behind this one (e.g. it was opened via a
   // navigation.reset or a notification), go Home instead of doing nothing.
@@ -588,7 +471,6 @@ const AppointmentListScreen = ({
               {filteredAndSortedAppointments.length} appointment{filteredAndSortedAppointments.length !== 1 ? 's' : ''}
             </Text> : null} />
 
-      {renderTokenModal()}
     </SafeAreaView>;
 };
 
@@ -840,15 +722,6 @@ const makeStyles = COLORS => StyleSheet.create({
     fontSize: wp(3.2),
     color: COLORS.text
   },
-  waitRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: hp(0.8)
-  },
-  waitText: {
-    fontSize: wp(3),
-    color: COLORS.textSecondary
-  },
   purposeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -919,109 +792,6 @@ const makeStyles = COLORS => StyleSheet.create({
     marginTop: hp(0.5),
     textAlign: 'center',
     paddingHorizontal: wp(12)
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'flex-end'
-  },
-  modalContent: {
-    backgroundColor: COLORS.card,
-    borderTopLeftRadius: wp(6),
-    borderTopRightRadius: wp(6),
-    padding: wp(5),
-    paddingBottom: Platform.OS === 'ios' ? hp(4) : hp(3)
-  },
-  modalClose: {
-    alignSelf: 'flex-end',
-    marginBottom: hp(1),
-    padding: wp(1)
-  },
-  modalTokenCard: {
-    borderRadius: wp(4),
-    padding: wp(5),
-    alignItems: 'center',
-    marginBottom: hp(2)
-  },
-  modalHospital: {
-    color: COLORS.white,
-    fontSize: wp(4.5),
-    fontWeight: '800',
-    textAlign: 'center',
-    letterSpacing: 2
-  },
-  modalDivider: {
-    width: '80%',
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.4)',
-    marginVertical: hp(1.2)
-  },
-  modalTokenNumber: {
-    color: COLORS.white,
-    fontSize: wp(12),
-    fontWeight: '900',
-    letterSpacing: 3
-  },
-  modalDeptName: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: wp(3.5),
-    fontWeight: '600',
-    marginBottom: hp(1.5)
-  },
-  modalDetailsBox: {
-    width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderRadius: wp(3),
-    padding: wp(3),
-    gap: hp(0.5),
-    marginBottom: hp(1.5)
-  },
-  modalDetailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between'
-  },
-  modalDetailLabel: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: wp(3),
-    fontWeight: '500'
-  },
-  modalDetailValue: {
-    color: COLORS.white,
-    fontSize: wp(3),
-    fontWeight: '600',
-    maxWidth: '65%',
-    textAlign: 'right'
-  },
-  qrBox: {
-    alignItems: 'center',
-    gap: hp(0.5)
-  },
-  qrWhite: {
-    backgroundColor: '#FFFFFF',
-    padding: 10,
-    borderRadius: 12
-  },
-  qrHint: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: wp(2.8)
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: wp(3)
-  },
-  modalActionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: hp(1.3),
-    borderRadius: wp(3),
-    gap: wp(1.5),
-    borderWidth: 1
-  },
-  modalActionText: {
-    fontSize: wp(3.5),
-    fontWeight: '600'
   }
 });
 export default AppointmentListScreen;

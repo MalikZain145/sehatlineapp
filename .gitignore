@@ -1,44 +1,34 @@
 # Dependencies
 node_modules/
-**/node_modules/
 
-# Secrets / env
+# Secrets
 .env
-**/.env
 .env.local
-**/.env.local
 
-# Expo / build
+# Expo / builds
 .expo/
-**/.expo/
 dist/
 web-build/
 *.apk
 *.aab
 
-# Backend runtime artifacts (ephemeral)
+# Backend runtime files
 backend/uploads/*
 !backend/uploads/.gitkeep
 backend/backups/
 backend/logs/
 *.log
 
-# Python ML service
-ml-service/__pycache__/
-ml-service/*.pt
-ml-service/.venv/
+# Python
+__pycache__/
+.venv/
 
 # OS / editor
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
-
-# Claude Code local settings
 .claude/
 
-# Tunnel tooling (local only)
-cloudflared.exe
-*.tunnel.log
-tunnel.tunnel.log*
-backend.tunnel.log
+# Archives
+*.zip

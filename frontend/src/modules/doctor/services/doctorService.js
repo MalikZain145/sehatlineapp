@@ -61,7 +61,7 @@ async function replyToReview(id, reply) {
   return api.post(`/doctor/reviews/${id}/reply`, { reply });
 }
 
-// This doctor's OWN live queue (cardiology appointments or their chronic pool).
+// This doctor's OWN live queue (doctor appointments or their chronic pool).
 async function getMyQueue() {
   return api.get('/doctor/my-queue');
 }

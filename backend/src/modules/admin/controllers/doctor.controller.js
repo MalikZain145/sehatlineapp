@@ -52,14 +52,13 @@ async function createOneDoctor(body, opts = {}) {
   const specialization = String(body.specialization || '').trim(); // no default — doctor sets it
 
   // Category decides the doctor's queue + id prefix:
-  //   • 'opd'     → bookable OPD clinic; id must start 'cardio' (the appointment
-  //                 branch keys off that), department = the chosen OPD.
-  //   • 'chronic' → Chronic OPD token queue; id starts 'chronic', dept 'chronic_opd'.
+  //   - 'opd'     -> bookable OPD clinic; id starts 'opd', department = the chosen OPD.
+  //   - 'chronic' -> Chronic OPD token queue; id starts 'chronic', dept 'chronic_opd'.
   const category = body.category === 'chronic' ? 'chronic' : 'opd';
   const department = category === 'chronic'
     ? 'chronic_opd'
     : String(body.department || 'cardiology').trim();
-  const prefix = category === 'chronic' ? 'chronic' : 'cardio';
+  const prefix = category === 'chronic' ? 'chronic' : 'opd';
   const slugBase = nameIn || emailIn.split('@')[0] || 'doctor';
   const doctorId = String(body.doctorId || '').trim() || `${prefix}_${slugFromName(slugBase)}_${Date.now().toString(36)}`;
   const email = emailIn || `${doctorId.replace(/_/g, '.')}@sehatline.pk`;

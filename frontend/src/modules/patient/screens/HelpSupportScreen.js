@@ -26,7 +26,7 @@ const FAQS = [{
   a: 'Open Chronic Care from the home screen and tap Generate Token. You can only hold one active token at a time, and chronic medicines are dispensed every 30 days — so a new token becomes available 30 days after your last visit.'
 }, {
   q: 'Why can I not take a token today?',
-  a: 'Either you already have an active token, or fewer than 30 days have passed since your last chronic visit, or you have a cardiology appointment booked for today. The app will tell you which, and how long to wait.'
+  a: 'Either you already have an active token, or fewer than 30 days have passed since your last chronic visit, or you have a doctor appointment booked for today. The app will tell you which, and how long to wait.'
 }, {
   q: 'What happens after the doctor sees me?',
   a: 'Your token moves to Pharmacy automatically. If the doctor ordered lab tests, it then moves to the Laboratory. If not, your visit is complete once you collect your medicines.'
@@ -34,11 +34,11 @@ const FAQS = [{
   q: 'Do I have to stay in the hospital while I wait?',
   a: 'No. Watch your position in the app. You will get a notification when you are next, and again when it is your turn.'
 }, {
-  q: 'How do I book a cardiology appointment?',
+  q: 'How do I book a doctor appointment?',
   a: 'Tap Appointments on the home screen. Choose a doctor, a date, and a free slot. You cannot book two things at the same time, and slots are released once someone else takes them.'
 }, {
   q: 'Why was my CNIC rejected?',
-  a: 'The photo must show the whole card, sharp and free of glare, and the number, name and date of birth must match what you typed. Crop tightly around the card — background text confuses the reader.'
+  a: 'The CNIC number inside the QR code on the back of your card must match the number you typed. Scan the QR on the back of your own CNIC in good light.'
 }, {
   q: 'Can I sign in with my fingerprint?',
   a: 'Yes. Go to Settings, enable Biometric Login, confirm your password and scan your fingerprint. After that the fingerprint alone identifies your account.'

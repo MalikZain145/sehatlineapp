@@ -127,7 +127,7 @@ const LoginScreen = ({ navigation }) => {
   
   const passwordInputRef = useRef(null);
 
-  // 🔥 FIX: Reset form when screen comes into focus (after logout)
+  // Reset form when screen comes into focus (after logout)
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
       // Reset all fields

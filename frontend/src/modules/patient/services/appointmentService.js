@@ -8,7 +8,7 @@ async function getSlots(date, doctorId) {
   return api.get(`/patient/appointments/slots${q}`);
 }
 
-// Book a cardiology appointment.
+// Book a doctor appointment.
 async function book({ date, time, doctorId, reason }) {
   return api.post('/patient/appointments', { date, time, doctorId, reason });
 }
@@ -18,7 +18,7 @@ async function myAppointments() {
   return api.get('/patient/appointments');
 }
 
-// My active (today's, still-booked) cardiology appointment + how many ahead.
+// My active (today's, still-booked) doctor appointment + how many ahead.
 // Null when there's nothing today — mirrors tokenService.getActive().
 async function getActive() {
   return api.get('/patient/appointments/active');

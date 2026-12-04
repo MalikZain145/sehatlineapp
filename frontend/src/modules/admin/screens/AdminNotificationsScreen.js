@@ -9,6 +9,7 @@ import {
   StatusBar, Platform, RefreshControl, ActivityIndicator,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import AdminHeader from '../components/AdminHeader';
 import { useTheme } from '../../../context/ThemeContext';
 import { SkeletonList, SkeletonScreen } from '../../../components/ui/Skeleton';
 import useMinLoading from '../../../hooks/useMinLoading';
@@ -82,10 +83,7 @@ export default function AdminNotificationsScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}><TouchableOpacity style={styles.hBtn} onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={24} color={COLORS.primary} /></TouchableOpacity><Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.text }}>Notifications</Text></View>
-        <View style={{ width: 40 }} />
-      </View>
+      <AdminHeader title="Notifications" subtitle="Alerts from across the hospital" />
 
       <View style={styles.toolbar}>
         <TouchableOpacity style={styles.countRow} onPress={() => setFilterOpen(true)} activeOpacity={0.7}>

@@ -176,7 +176,7 @@ const uploadReport = async () => {
   try {
     setUploading(true);
 
-    // BUG FIX: this used to WAIT 1 s and show "ready to be uploaded to the
+    // this used to WAIT 1 s and show "ready to be uploaded to the
     // backend" — the PDF was never sent; the patient only got an empty
     // report record. Now the real PDF (base64) is attached to the patient's
     // lab report and appears in their "My Reports".

@@ -30,7 +30,7 @@ function doctorEmail(doctorId) {
 // login account, so each doctor a patient can book has their own panel. The
 // account is linked to the Doctor row via `doctorId`. Idempotent (by email).
 async function seedDoctorLogins() {
-  const docs = await Doctor.find().lean();
+  const docs = await Doctor.find({ active: { $ne: false } }).lean();
   const created = [];
   for (const d of docs) {
     const email = doctorEmail(d.doctorId);
@@ -126,11 +126,11 @@ async function seedAll() {
   console.log(`${c.cyan}${'─'.repeat(72)}${c.reset}`);
   console.log(`${c.gray}  These are documented in README.md → wire into your app for staff login.${c.reset}\n`);
 
-  // Seed cardiology doctors too.
+  // Seed the OPD (appointment) doctors: 2 per chronic condition.
   try {
     const { seedDoctors } = require('./seed-doctors');
     const n = await seedDoctors();
-    console.log(`${c.green}✔ Seeded ${n} cardiology doctors${c.reset}\n`);
+    console.log(`${c.green}✔ Seeded ${n} OPD doctors${c.reset}\n`);
   } catch (e) {
     console.log(`${c.gray}(doctor seed skipped: ${e.message})${c.reset}`);
   }
@@ -144,7 +144,7 @@ async function seedAll() {
     console.log(`${c.gray}(chronic doctor seed skipped: ${e.message})${c.reset}`);
   }
 
-  // Give every cardiology + chronic doctor their own login account (panel).
+  // Give every OPD and chronic doctor their own login account (panel).
   try {
     const logins = await seedDoctorLogins();
     console.log(`${c.green}✔ Seeded ${logins.length} doctor login accounts (password: ${DEFAULT_PASSWORD})${c.reset}`);

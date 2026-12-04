@@ -1,8 +1,7 @@
-// BookAppointmentScreen — specialist appointment booking.
+// BookAppointmentScreen - specialist appointment booking.
 //
-// Redesigned to match the rest of the app (ScreenHeader, teal/mint cards,
-// sticky action bar, ThemedPrompt) so it feels like one product with the
-// Chronic OPD screen. The flow:
+// The flow:
+//   0) Search by disease, doctor name or specialty (e.g. "asthma", "sugar").
 //   1) Pick a doctor (list from the DB, with their real available days).
 //   2) Pick a date (horizontal strip; days the doctor doesn't sit are off).
 //   3) Pick a time (that doctor's free slots for the date, from the backend).
@@ -12,7 +11,7 @@
 // no pharmacy/lab/medicine afterwards.
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Platform, TextInput } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import ScreenHeader from '../../../components/ui/ScreenHeader';
 import ThemedPrompt from '../../../components/common/ThemedPrompt';
@@ -24,6 +23,14 @@ import DoctorFeedbackModal from '../../../components/ui/DoctorFeedbackModal';
 import { useTheme } from "../../../context/ThemeContext";
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// The eight chronic conditions, shown as quick search chips.
+const CONDITIONS = ['Heart Disease', 'Hypertension', 'Diabetes', 'Thyroid Disorder', 'Asthma', 'COPD', 'Kidney Disease', 'Arthritis'];
+// Everyday words patients type, mapped to the condition they mean.
+const SYNONYMS = {
+  sugar: 'diabetes', bp: 'hypertension', 'blood pressure': 'hypertension', heart: 'heart disease',
+  breathing: 'asthma', saans: 'asthma', lungs: 'copd', kidney: 'kidney disease', gurda: 'kidney disease',
+  joint: 'arthritis', jor: 'arthritis', thyroid: 'thyroid disorder',
+};
 const VISIT_TYPES = ['Routine Check-up', 'Follow-up', 'Medication Review', 'Test Results Review', 'Post-Surgery'];
 const toDateStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const label12 = t24 => {
@@ -52,6 +59,7 @@ export default function BookAppointmentScreen({
   const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDoctor, setSelectedDoctor] = useState(null);
+  const [query, setQuery] = useState(route?.params?.condition || '');
   const [selectedDate, setSelectedDate] = useState(null); // Date object
   const [selectedTime, setSelectedTime] = useState(''); // 24h 'HH:mm'
   const [visitType, setVisitType] = useState('');
@@ -86,6 +94,10 @@ export default function BookAppointmentScreen({
         name: d.name,
         specialization: d.specialization,
         room: d.room,
+        department: d.department || '',
+        conditions: d.conditions || [],
+        keywords: d.keywords || [],
+        experienceYears: d.experienceYears || 0,
         availableDays: d.availableDays || [],
         slots: d.slots || []
       }));
@@ -116,6 +128,17 @@ export default function BookAppointmentScreen({
       focus && focus();
     };
   }, [loadPending, navigation]);
+
+  // Search by disease, synonym, doctor name, specialty or department.
+  const filteredDoctors = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return doctors;
+    const terms = [q, SYNONYMS[q]].filter(Boolean);
+    return doctors.filter(d => {
+      const hay = [d.name, d.specialization, d.department, ...d.conditions, ...d.keywords].join(' ').toLowerCase();
+      return terms.some(t => hay.includes(t));
+    });
+  }, [doctors, query]);
 
   // When a doctor is chosen, auto-select their first upcoming available day.
   const pickDoctor = doc => {
@@ -268,10 +291,35 @@ export default function BookAppointmentScreen({
             </View>
           </FadeInView>}
 
+          {/* Search by disease / doctor */}
+          <View style={styles.searchBox}>
+            <Ionicons name="search" size={19} color={COLORS.textLight} />
+            <TextInput
+              style={styles.searchInput}
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search disease or doctor (e.g. asthma, sugar)"
+              placeholderTextColor={COLORS.textLight}
+              returnKeyType="search"
+              autoCorrect={false}
+            />
+            {!!query && <TouchableOpacity onPress={() => setQuery('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Ionicons name="close-circle" size={19} color={COLORS.textLight} />
+              </TouchableOpacity>}
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.condRow}>
+            {CONDITIONS.map(c => {
+              const active = query.trim().toLowerCase() === c.toLowerCase();
+              return <TouchableOpacity key={c} style={[styles.condChip, active && styles.condChipActive]} onPress={() => setQuery(active ? '' : c)} activeOpacity={0.8}>
+                  <Text style={[styles.condChipText, active && styles.condChipTextActive]}>{c}</Text>
+                </TouchableOpacity>;
+            })}
+          </ScrollView>
+
           {/* Step 1 — Doctor */}
           <FadeInView delay={40}>
-            <Text style={styles.stepTitle}>Choose a doctor</Text>
-            {doctors.length === 0 ? <Text style={styles.hint}>No doctors available right now. Pull to refresh.</Text> : doctors.map(doc => {
+            <Text style={styles.stepTitle}>Choose a doctor{query.trim() ? ` (${filteredDoctors.length})` : ''}</Text>
+            {doctors.length === 0 ? <Text style={styles.hint}>No doctors available right now. Pull to refresh.</Text> : filteredDoctors.length === 0 ? <Text style={styles.hint}>No doctor found for "{query}". Try another disease or name.</Text> : filteredDoctors.map(doc => {
           const active = selectedDoctor?.id === doc.id;
           return <TouchableOpacity key={doc.id} style={[styles.docCard, active && styles.docCardActive]} onPress={() => pickDoctor(doc)} activeOpacity={0.85}>
                     <View style={[styles.docAvatar, active && styles.docAvatarActive]}>
@@ -282,6 +330,9 @@ export default function BookAppointmentScreen({
             }}>
                       <Text style={styles.docName}>{doc.name}</Text>
                       <Text style={styles.docSpec}>{doc.specialization}{doc.room ? ` • ${doc.room}` : ''}</Text>
+                      {doc.conditions?.length > 0 && <View style={styles.docTags}>
+                          {doc.conditions.map(c => <View key={c} style={styles.docTag}><Text style={styles.docTagText}>{c}</Text></View>)}
+                        </View>}
                       {doc.availableDays?.length > 0 && <Text style={styles.docDays}>{doc.availableDays.join(' · ')}</Text>}
                     </View>
                     <View style={[styles.radio, active && styles.radioActive]}>
@@ -399,6 +450,66 @@ const makeStyles = COLORS => StyleSheet.create({
     fontWeight: '700',
     color: COLORS.primary,
     lineHeight: 17
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border || '#E5E7EB',
+    paddingHorizontal: 14,
+    height: 50,
+    marginTop: 4
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14.5,
+    color: COLORS.text,
+    paddingVertical: 0
+  },
+  condRow: {
+    gap: 8,
+    paddingTop: 12,
+    paddingBottom: 2
+  },
+  condChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border || '#E5E7EB',
+    backgroundColor: COLORS.card
+  },
+  condChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary
+  },
+  condChipText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.textSecondary
+  },
+  condChipTextActive: {
+    color: '#FFFFFF'
+  },
+  docTags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 6
+  },
+  docTag: {
+    backgroundColor: COLORS.primary + '14',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3
+  },
+  docTagText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.primary
   },
   stepTitle: {
     fontSize: 16,

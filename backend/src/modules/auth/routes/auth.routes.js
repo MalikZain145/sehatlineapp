@@ -8,7 +8,6 @@ const cnicController = require('../controllers/cnic.controller');
 const passwordController = require('../controllers/password.controller');
 
 const authGuard = require('../../../middleware/auth.middleware');
-const { upload } = require('../../../middleware/upload');
 const { validate } = require('../../../middleware/validate');
 const V = require('../validations/auth.zod');
 
@@ -29,8 +28,8 @@ const otpLimiter = rateLimit({
   message: { success: false, code: 'RATE_LIMIT', message: 'Too many code requests. Try again later.' },
 });
 
-// Lookup endpoints (availability / CNIC upload) are account-enumeration and
-// disk-filling targets if left unthrottled — generous, but bounded.
+// Lookup endpoints (availability / CNIC check) could be used to enumerate
+// accounts if left unthrottled - generous, but bounded.
 const lookupLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 60,
@@ -45,9 +44,6 @@ router.post('/check-availability', lookupLimiter, authController.checkAvailabili
 router.post('/login', authLimiter, validate(V.loginSchema), authController.login);
 router.post('/fingerprint-login', authLimiter, authController.fingerprintLogin);
 
-// CNIC image upload. The app no longer uses this (capture step removed);
-// kept for older app builds still in the field, so they keep working.
-router.post('/cnic/verify', lookupLimiter, upload.single('image'), cnicController.verifyCnic);
 // Live QR scan of the CNIC back (JSON only, no image).
 router.post('/cnic/verify-qr', lookupLimiter, cnicController.verifyCnicQr);
 

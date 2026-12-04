@@ -21,10 +21,10 @@ const DoctorDashboardScreen = ({
   const styles = makeStyles(COLORS);
   const [showProfileModal, setShowProfileModal] = useState(false);
 
-  // ✅ Get doctor data from navigation params
+  // Get doctor data from navigation params
   const doctorFromParams = route.params?.doctor || route.params?.doctorData || {};
 
-  // ✅ Doctor data with fallbacks
+  // Doctor data with fallbacks
   const doctorData = {
     id: doctorFromParams.id || '1',
     name: doctorFromParams.name || 'Dr. Doctor',
@@ -59,7 +59,7 @@ const DoctorDashboardScreen = ({
     }
   };
 
-  // ✅ Stats Cards
+  // Stats Cards
   const stats = [{
     label: "Today's Patients",
     value: doctorData.todayPatients,
@@ -86,7 +86,7 @@ const DoctorDashboardScreen = ({
     bgColor: COLORS.danger + '15'
   }];
 
-  // ✅ Quick Actions - Only 4 relevant ones
+  // Quick Actions - Only 4 relevant ones
   const quickActions = [{
     id: 1,
     title: 'Call Next',
@@ -117,7 +117,7 @@ const DoctorDashboardScreen = ({
     screen: 'DoctorScheduleScreen'
   }];
 
-  // ✅ Handle navigation with doctor data
+  // Handle navigation with doctor data
   const handleActionPress = screen => {
     navigation.navigate(screen, {
       doctor: doctorData,
@@ -127,7 +127,7 @@ const DoctorDashboardScreen = ({
     });
   };
 
-  // ✅ Doctor Profile Modal (Cleaned - No Phone, No Emergency)
+  // Doctor Profile Modal (Cleaned - No Phone, No Emergency)
   const renderProfileModal = () => <Modal visible={showProfileModal} transparent={true} animationType="slide" onRequestClose={() => setShowProfileModal(false)}>
       <View style={styles.modalOverlay}>
         <View style={[styles.modalContainer, styles.cardShadow]}>

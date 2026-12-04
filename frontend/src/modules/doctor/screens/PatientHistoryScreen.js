@@ -32,7 +32,6 @@ const forceCleanDuplicateData = async () => {
         historyId: `hist_${Date.now()}_${index}_${Math.random().toString(36).substr(2, 8)}`
       }));
       await AsyncStorage.setItem(COMPLETED_PATIENTS_KEY, JSON.stringify(cleaned));
-      console.log('✅ Duplicate data cleaned! Total records:', cleaned.length);
       return cleaned;
     }
     return [];
@@ -321,7 +320,7 @@ const PatientHistoryScreen = ({
 
         {/* ─── PATIENT LIST ───────────────────────────────────────────── */}
         <FlatList data={filteredPatients} keyExtractor={(item, index) => {
-        // ✅ ULTIMATE FIX: Force unique key
+        // Force unique key
         // Always use historyId if available, else generate from index
         if (item.historyId) {
           return `hist_${item.historyId}`;

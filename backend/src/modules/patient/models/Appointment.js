@@ -44,7 +44,7 @@ const appointmentSchema = new mongoose.Schema(
     // and patients with critical recent vitals are attended first.
     priorityScore: { type: Number, default: 0, index: true },
     priorityLevel: { type: String, default: 'normal' },
-    prioritySource: { type: String, default: '' },   // 'ml' | 'rule-fallback'
+    prioritySource: { type: String, default: '' },   // 'dl' | 'dl+rule-floor' | 'rule-fallback'
 
     bookedAt: { type: Date, default: Date.now },
   },
@@ -54,7 +54,7 @@ const appointmentSchema = new mongoose.Schema(
 // Fast lookups for slot-clash checks.
 appointmentSchema.index({ date: 1, time: 1, doctorId: 1, status: 1 });
 appointmentSchema.index({ user: 1, date: 1, time: 1, status: 1 });
-// RACE FIX: the controller checks "slot free?" and then creates — two
+// the controller checks "slot free?" and then creates — two
 // patients tapping at the same moment could both pass the check. This makes
 // the database itself refuse a second ACTIVE booking of the same slot.
 appointmentSchema.index(

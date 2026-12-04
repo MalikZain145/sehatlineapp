@@ -2,7 +2,7 @@
 //
 // `node cluster.js` (or `npm run start:cluster`) forks one Node worker per
 // core; the OS/primary distributes incoming connections between them, so the
-// API uses every core instead of one. The Python ML service is started ONCE
+// API uses every core instead of one. The Python DL triage service is started ONCE
 // by the primary (not per worker). Dead workers are respawned.
 //
 // Note: for Socket.IO to scale across workers in production, add a sticky
@@ -20,10 +20,10 @@ const want = env.clusterWorkers === 'auto'
 
 if (cluster.isPrimary) {
   const logger = require('./src/utils/logger');
-  const { startMlService } = require('./src/services/mlProcess');
+  const { startDlService } = require('./src/services/dlProcess');
 
   logger.info(`Cluster primary ${process.pid} starting ${want} worker(s) on ${cores} core(s)…`);
-  startMlService(logger); // once, in the primary
+  startDlService(logger); // once, in the primary
 
   for (let i = 0; i < want; i++) cluster.fork();
 
@@ -32,7 +32,7 @@ if (cluster.isPrimary) {
     cluster.fork();
   });
 } else {
-  // Each worker runs the normal server (which skips ML autostart because it's
+  // Each worker runs the normal server (which skips DL autostart because it's
   // a cluster worker).
   require('./server');
 }

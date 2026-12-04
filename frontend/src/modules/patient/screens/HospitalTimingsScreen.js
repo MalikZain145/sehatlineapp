@@ -21,7 +21,7 @@ const HospitalTimingsScreen = ({
     colors: COLORS
   } = useTheme();
   const styles = makeStyles(COLORS);
-  // ✅ State for real-time updates
+  // State for real-time updates
   const [currentTime, setCurrentTime] = useState(new Date());
   const [timings, setTimings] = useState([{
     id: 1,
@@ -67,7 +67,7 @@ const HospitalTimingsScreen = ({
     bg: '#10B98115'
   }]);
 
-  // ✅ Update time every minute
+  // Update time every minute
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentTime(new Date());
@@ -76,7 +76,7 @@ const HospitalTimingsScreen = ({
     return () => clearInterval(interval);
   }, []);
 
-  // ✅ Get current status based on time
+  // Get current status based on time
   const getCurrentStatus = timeRange => {
     const now = currentTime;
     const currentHour = now.getHours();
@@ -190,7 +190,7 @@ const HospitalTimingsScreen = ({
       </View>;
   };
 
-  // ✅ Format current date and time
+  // Format current date and time
   const formattedDate = currentTime.toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',

@@ -26,7 +26,7 @@ const { theme } = useTheme();
 
   const [saving, setSaving] = useState(false);
 
-  // BUG FIX: this screen used to show "Password changed successfully" WITHOUT
+  // this screen used to show "Password changed successfully" WITHOUT
   // calling the server — the password never changed. Now it really updates it.
   const updatePassword = async () => {
 

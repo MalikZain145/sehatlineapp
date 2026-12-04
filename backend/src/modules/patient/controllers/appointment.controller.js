@@ -1,11 +1,10 @@
-// Appointment controller — CARDIOLOGY bookings with strict rules.
+// Appointment controller - OPD specialist bookings with strict rules.
 //
 // Booking rules:
-//   1) No double-booking the same date+time: if the patient already has a
-//      cardiology appointment OR an active chronic token at that date+time,
-//      block it. (Clash is per date+time, not the whole day — a different
-//      time on the same day is allowed.)
-//   2) A cardiology slot (date+time+doctor) can be held by only one patient.
+//   1) No double-booking the same date+time: if the patient already has an
+//      appointment OR an active chronic token at that date+time, block it.
+//      (A different time on the same day is allowed.)
+//   2) A slot (date+time+doctor) can be held by only one patient.
 //
 // Chronic OPD tokens are handled in token.controller.js. The 30-day chronic
 // rule is enforced there (generateToken).
@@ -15,8 +14,10 @@ const Appointment = require('../models/Appointment');
 const Token = require('../models/Token');
 const Vital = require('../models/Vital');
 const emailService = require('../../../services/email.service');
-const { scorePatient, buildPatient } = require('../../../services/priority.ml.service');
+const { scorePatient, buildPatient } = require('../../../services/priority.dl.service');
 const { findPendingFeedback } = require('./feedback.controller');
+const { estimateWaitForPosition } = require('../services/queueing.service');
+const { getConsultMin } = require('../services/consultPace');
 const logger = require('../../../utils/logger');
 
 // Score a patient's triage priority using their latest vitals + profile.
@@ -40,12 +41,6 @@ function io(req) { return req.app.get('io'); }
 // seeding, but keeps the endpoint safe).
 const DEFAULT_SLOTS = ['09:00', '09:30', '10:00', '10:30', '11:00', '12:00', '12:30', '13:00'];
 const DEFAULT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-
-// Legacy fallback doctor list (only used if the DB has no doctors seeded).
-const CARDIO_DOCTORS = [
-  { id: 'cardio_1', name: 'Dr. Ahmed Hassan' },
-  { id: 'cardio_2', name: 'Dr. Fatima Noor' },
-];
 
 // 'YYYY-MM-DD' → short weekday name ('Mon'...'Sun'), timezone-safe.
 function weekdayOf(dateStr) {
@@ -170,7 +165,7 @@ async function getSlots(req, res, next) {
   }
 }
 
-// ── BOOK a cardiology appointment ─────────────────────────────────────────
+// ── BOOK an OPD appointment ───────────────────────────────────────────────
 // POST /api/patient/appointments   body: { date, time, doctorId, reason }
 async function bookAppointment(req, res, next) {
   try {
@@ -210,9 +205,9 @@ async function bookAppointment(req, res, next) {
       });
     }
 
-    const doctor = { id: docRow.doctorId, name: docRow.name };
+    const doctor = { id: docRow.doctorId, name: docRow.name, department: docRow.department || 'opd' };
 
-    // RULE 1a: patient can't double-book the same date+time (cardiology).
+    // RULE 1a: patient can't double-book the same date+time.
     const clashCardio = await Appointment.findOne({
       user: req.user._id, date, time, status: 'booked',
     });
@@ -243,14 +238,14 @@ async function bookAppointment(req, res, next) {
       return fail(res, 409, 'This slot was just booked by someone else. Please pick another.', 'SLOT_FULL');
     }
 
-    // AI/ML triage priority — elderly + critical recent vitals rank higher.
+    // DL triage priority - elderly and critical recent vitals rank higher.
     const priority = await computeAppointmentPriority(req.user);
 
     let appointment;
     try {
       appointment = await Appointment.create({
         user: req.user._id,
-        department: 'cardiology',
+        department: doctor.department,
         doctorId: doctor.id,
         doctorName: doctor.name,
         date, time,
@@ -269,12 +264,12 @@ async function bookAppointment(req, res, next) {
       throw e;
     }
 
-    logger.db('INSERT', 'Appointment', `${req.user.email} cardio ${date} ${time} ${doctor.name}`);
-    logger.success(`Cardiology appointment booked: ${date} ${time} with ${doctor.name}`);
+    logger.db('INSERT', 'Appointment', `${req.user.email} ${doctor.department} ${date} ${time} ${doctor.name}`);
+    logger.success(`Appointment booked: ${date} ${time} with ${doctor.name}`);
 
     // Confirmation email — fire-and-forget.
     emailService.sendAppointmentBookedEmail(req.user.email, req.user.name, {
-      department: 'cardiology', doctorName: doctor.name, date, time,
+      department: doctor.department, doctorName: doctor.name, date, time,
     }).catch(() => {});
 
     // Notify queue/stat listeners (optional).
@@ -302,7 +297,7 @@ async function getActiveAppointment(req, res, next) {
     const todayStr = localDateStr();
 
     // Lazily close out bookings from PAST days that were never seen.
-    // BUG FIX: this used to mark an appointment "completed" as soon as its
+    // this used to mark an appointment "completed" as soon as its
     // slot time passed — so a 09:00 patient still waiting at 09:05 vanished
     // from the doctor's queue and from their own Home screen, and was asked
     // for feedback on a visit that never happened. Today's bookings now stay
@@ -337,11 +332,13 @@ async function getActiveAppointment(req, res, next) {
     const ordered = sameDay.sort(cmp);
     const ahead = ordered.findIndex((a) => String(a._id) === String(appointment._id));
 
+    const aheadCount = ahead < 0 ? 0 : ahead;
     return res.json({
       success: true,
       appointment,
-      ahead: ahead < 0 ? 0 : ahead,
+      ahead: aheadCount,
       isNext: ahead <= 0,
+      estWaitMin: estimateWaitForPosition(aheadCount, 1, await getConsultMin()),
     });
   } catch (err) {
     next(err);
@@ -373,6 +370,7 @@ async function myAppointments(req, res, next) {
     const groups = {};
     for (const a of active) groups[`${a.doctorId}|${a.date}`] = 1;
     const extra = {};
+    const consultMin = await getConsultMin();
     await Promise.all(Object.keys(groups).map(async (k) => {
       const [doctorId, date] = k.split('|');
       const rows = await Appointment.find({ doctorId, date, status: { $in: ['booked', 'in-progress'] } })
@@ -383,7 +381,7 @@ async function myAppointments(req, res, next) {
         || String(x.time).localeCompare(String(y.time))
         || new Date(x.bookedAt) - new Date(y.bookedAt)
       ));
-      rows.forEach((r, i) => { extra[String(r._id)] = { ahead: i, position: i + 1, estWaitMin: i * 10 }; });
+      rows.forEach((r, i) => { extra[String(r._id)] = { ahead: i, position: i + 1, estWaitMin: estimateWaitForPosition(i, 1, consultMin) }; });
     }));
     const docIds = [...new Set(appts.map((a) => a.doctorId).filter(Boolean))];
     const docs = docIds.length ? await Doctor.find({ doctorId: { $in: docIds } }).select('doctorId room').lean() : [];
@@ -448,7 +446,7 @@ async function reschedule(req, res, next) {
     const session = slotBookable(date, time, docRow?.bookingEnd);
     if (!session.ok) return fail(res, 400, session.reason, 'SESSION_CLOSED');
 
-    const doctor = docRow ? { id: docRow.doctorId, name: docRow.name } : { id: a.doctorId, name: a.doctorName };
+    const doctor = docRow ? { id: docRow.doctorId, name: docRow.name, department: docRow.department || a.department } : { id: a.doctorId, name: a.doctorName, department: a.department };
 
     // Same clash checks (excluding this appointment).
     const clash = await Appointment.findOne({
@@ -462,7 +460,7 @@ async function reschedule(req, res, next) {
     if (slotTaken) return fail(res, 409, 'That slot is taken. Pick another.', 'SLOT_FULL');
 
     const dayOrDoctorChanged = a.date !== date || a.doctorId !== doctor.id;
-    a.date = date; a.time = time; a.doctorId = doctor.id; a.doctorName = doctor.name;
+    a.date = date; a.time = time; a.doctorId = doctor.id; a.doctorName = doctor.name; a.department = doctor.department;
     if (dayOrDoctorChanged || !a.tokenNumber) a.tokenNumber = await Appointment.nextTokenNumber(doctor.id, date);
     try {
       await a.save();
@@ -477,12 +475,18 @@ async function reschedule(req, res, next) {
   }
 }
 
-// ── GET cardiology doctors (from DB) ──────────────────────────────────────
-// GET /api/patient/doctors
+// ── GET bookable OPD doctors (from DB) ────────────────────────────────────
+// GET /api/patient/doctors - every active non-chronic doctor, so patients can
+// book any specialist and search by disease, name or specialty.
 async function getDoctors(req, res, next) {
   try {
     const Doctor = require('../models/Doctor');
-    const doctors = await Doctor.find({ department: 'cardiology', active: true }).sort({ name: 1 });
+    const doctors = await Doctor.find({
+      active: { $ne: false },
+      category: { $ne: 'chronic' },
+      department: { $nin: ['chronic', 'chronic_opd'] },
+      doctorId: { $not: /^chronic/ },
+    }).sort({ department: 1, name: 1 });
     return res.json({ success: true, doctors });
   } catch (err) {
     next(err);
@@ -515,7 +519,7 @@ async function verifyAppointmentPublic(req, res) {
     if (a.status === 'cancelled') return res.status(200).send(verifyPage(false, 'Appointment Cancelled', 'Not valid', [], 'This appointment was cancelled.'));
     const User = require('../../auth/models/User');
     const u = await User.findById(a.user).select('name').lean().catch(() => null);
-    const dept = String(a.department || 'cardiology');
+    const dept = String(a.department || 'OPD');
     const rows = [
       ['Patient', (u && u.name) || 'Patient'],
       ['Doctor', a.doctorName || 'Specialist'],
@@ -534,7 +538,7 @@ async function verifyAppointmentPublic(req, res) {
 
 module.exports = {
   getSlots, bookAppointment, myAppointments, getAppointment, getActiveAppointment,
-  cancelAppointment, reschedule, getDoctors, CARDIO_DOCTORS, verifyAppointmentPublic,
+  cancelAppointment, reschedule, getDoctors, verifyAppointmentPublic,
   // exported for tests
   _internals: { slotBookable, weekdayOf, SESSION_START, SESSION_END },
 };

@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BarChart, PieChart } from 'react-native-chart-kit';
+import AdminHeader from '../components/AdminHeader';
 import { useTheme } from '../../../context/ThemeContext';
 import { SkeletonScreen } from '../../../components/ui/Skeleton';
 import useMinLoading from '../../../hooks/useMinLoading';
@@ -58,13 +59,7 @@ export default function AdminAnalyticsScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-          <TouchableOpacity style={styles.hBtn} onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={24} color={COLORS.text} /></TouchableOpacity>
-          <Text style={styles.headerTitle}>Analytics</Text>
-        </View>
-        <View style={styles.weekChip}><Text style={styles.weekChipText}>This Week</Text></View>
-      </View>
+      <AdminHeader title="Analytics" subtitle="Trends for this week" />
 
       {loading ? <SkeletonScreen cards={3} topInset={false} /> : (
         <ScrollView

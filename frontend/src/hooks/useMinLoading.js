@@ -3,7 +3,7 @@
 // `minMs` milliseconds. This stops the shimmer from flashing for a split second
 // when data loads almost instantly.
 //
-// SPEED FIX: the minimum used to be 2.5 s — so EVERY screen (55 of them) made
+// the minimum used to be 2.5 s — so EVERY screen (55 of them) made
 // the user wait at least 2.5 s even when the data (now often from the offline
 // cache) was ready instantly. 350 ms is enough to avoid a flicker.
 //

@@ -1,14 +1,13 @@
-// Priority service.
+// Queue priority levels.
 //
-// Decides how soon a patient's token is served. Your rule:
-//   • Elderly patients get priority over normal patients.
-//   • Patients with a critical condition (heart, etc.) get priority even
-//     ABOVE normal elderly patients.
+// Decides the order in which tokens are served:
+//   - Elderly patients are served before normal patients.
+//   - Patients with a critical condition (heart, etc.) are served before
+//     normal elderly patients.
 //
-// This is a transparent, rule-based scorer. It is structured so the trained
-// ML model (sehatline_priority.keras) can replace/augment it later — see
-// ml.service.js. Until the model's exact 21 input features are wired, these
-// rules give correct, explainable behaviour.
+// This rule-based level is the starting point. When a token is issued, the DL
+// triage service (services/priority.dl.service.js) refines it using the
+// patient's latest vitals.
 
 // Conditions considered critical (served first). Extend as needed.
 const CRITICAL_CONDITIONS = [

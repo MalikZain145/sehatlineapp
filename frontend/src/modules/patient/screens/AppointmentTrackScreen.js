@@ -124,7 +124,7 @@ export default function AppointmentTrackScreen({
             <View style={styles.card}>
               <Text style={styles.cardLabel}>YOUR APPOINTMENT</Text>
               <Text style={styles.docName}>{appt.doctorName || 'Specialist'}</Text>
-              <Text style={styles.deptText}>{(appt.department || 'cardiology').replace(/^\w/, c => c.toUpperCase())} • {appt.time}</Text>
+              <Text style={styles.deptText}>{(appt.department || 'OPD').replace(/^\w/, c => c.toUpperCase())} • {appt.time}</Text>
             </View>
 
             {isNext ? <View style={[styles.statusCard, {

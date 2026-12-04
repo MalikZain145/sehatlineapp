@@ -26,7 +26,7 @@ if (Platform.OS === 'android' && !global.nativeFabricUIManager && UIManager.setL
 const SECTIONS = [{
   icon: 'document-text-outline',
   title: 'Terms of Use',
-  body: [`SehatLine is the digital front desk for ${HOSPITAL.name}, ${HOSPITAL.city}. It lets you take a queue token, book a cardiology appointment, follow your position in the queue, and view your reports.`, 'It does not diagnose, prescribe, or give medical advice. Every clinical decision is made by a doctor at the hospital.', 'You must be registered with the hospital and hold a valid CDA card to use the app. One person, one account.']
+  body: [`SehatLine is the digital front desk for ${HOSPITAL.name}, ${HOSPITAL.city}. It lets you take a queue token, book a specialist appointment, follow your position in the queue, and view your reports.`, 'It does not diagnose, prescribe, or give medical advice. Every clinical decision is made by a doctor at the hospital.', 'You must be registered with the hospital and hold a valid CDA card to use the app. One person, one account.']
 }, {
   icon: 'medical-outline',
   title: 'Medical Disclaimer',
@@ -42,7 +42,7 @@ const SECTIONS = [{
 }, {
   icon: 'time-outline',
   title: 'Queue & Appointments',
-  body: [`The OPD runs ${HOSPITAL.opdDays}, ${HOSPITAL.opdHours}, with a break from ${HOSPITAL.opdBreak}.`, 'Chronic medicines are dispensed for 30 days, so a chronic token becomes available 30 days after your last visit.', 'You may hold one active token at a time, and you cannot hold a token and a cardiology appointment on the same day.', 'A booked slot is yours. If you cannot attend, cancel it so someone else can take it.']
+  body: [`The OPD runs ${HOSPITAL.opdDays}, ${HOSPITAL.opdHours}, with a break from ${HOSPITAL.opdBreak}.`, 'Chronic medicines are dispensed for 30 days, so a chronic token becomes available 30 days after your last visit.', 'You may hold one active token at a time, and you cannot hold a token and a doctor appointment on the same day.', 'A booked slot is yours. If you cannot attend, cancel it so someone else can take it.']
 }, {
   icon: 'notifications-outline',
   title: 'Notifications',
