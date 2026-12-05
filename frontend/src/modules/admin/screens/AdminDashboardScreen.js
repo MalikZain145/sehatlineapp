@@ -17,6 +17,10 @@ import { topPad } from '../../../utils/safeArea';
 import { BOTTOM_SPACE } from '../../../utils/bottomInset';
 import AdminSideMenu from '../components/AdminSideMenu';
 
+// Same SL logo files as the Laboratory and Pharmacy headers.
+const LOGO = require('../assets/images/logoo.png');
+const LOGO_DARK = require('../assets/images/logoo-dark.png');
+
 const ACCENT = { teal: '#0BAA9D', green: '#10B981', amber: '#F59E0B', purple: '#8B5CF6', blue: '#0EA5E9' };
 
 export default function AdminDashboardScreen({ navigation }) {
@@ -107,12 +111,8 @@ export default function AdminDashboardScreen({ navigation }) {
           </View>
 
           <View style={styles.brand}>
-            <View style={[styles.logoCircle, { backgroundColor: COLORS.card, borderColor: COLORS.primary }]}>
-              <Image
-                source={isDark ? require('../../../assets/logoo-dark.png') : require('../../../assets/logoo.png')}
-                style={styles.logo}
-                resizeMode="contain"
-              />
+            <View style={[styles.logoCircle, { backgroundColor: COLORS.card || '#FFFFFF', borderColor: COLORS.primary }]}>
+              <Image source={isDark ? LOGO_DARK : LOGO} style={styles.logo} resizeMode="contain" />
             </View>
             <Text style={styles.brandTitle}>SEHATLINE</Text>
             <Text style={styles.brandSub}>CDA Hospital Administration</Text>
