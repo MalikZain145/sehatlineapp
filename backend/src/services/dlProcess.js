@@ -4,6 +4,7 @@
 // keeps working and the client falls back to rule-based scoring.
 
 const { spawn } = require('child_process');
+const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const env = require('../config/env');
@@ -54,6 +55,9 @@ async function launch() {
 
 async function startDlService(logger) {
   if (!env.dlAutoStart) return;
+  // The Python service is optional: without the dl-service folder the backend
+  // simply uses the clinical rule score.
+  if (!fs.existsSync(DL_DIR)) return;
 
   // If something is already serving on the port, don't spawn a duplicate.
   if (await ping(env.dlServiceUrl)) {

@@ -28,14 +28,10 @@ const env = {
 
   sessionInactivityMinutes: parseInt(process.env.SESSION_INACTIVITY_MINUTES || '5', 10),
 
-  // Python deep-learning triage service (dl-service/). DL_* names are
-  // preferred; the older ML_* names are still accepted so existing
-  // deployments keep working.
-  dlServiceUrl: process.env.DL_SERVICE_URL || process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000',
+  // Python deep-learning triage service (dl-service/).
+  dlServiceUrl: process.env.DL_SERVICE_URL || 'http://127.0.0.1:8000',
   // Auto-start the Python service when the Node server boots.
-  dlAutoStart: (process.env.DL_AUTOSTART || process.env.ML_AUTOSTART || 'true') !== 'false',
-  // Node cluster workers (0 = single process). 'auto' = CPU cores.
-  clusterWorkers: process.env.CLUSTER_WORKERS || '0',
+  dlAutoStart: (process.env.DL_AUTOSTART || 'true') !== 'false',
 
   email: {
     host: process.env.EMAIL_HOST || 'smtp.gmail.com',

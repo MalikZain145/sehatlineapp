@@ -1,13 +1,12 @@
 {
   "name": "sehatline-backend",
   "version": "2.1.0",
-  "description": "SehatLine \u2014 Healthcare app backend. Node/Express + MongoDB + Python deep-learning triage service.",
+  "description": "SehatLine — Healthcare app backend. Node/Express + MongoDB + Python deep-learning triage service.",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {
     "start": "node server-supervisor.js",
     "start:plain": "node server.js",
-    "start:cluster": "node cluster.js",
     "dev": "nodemon server.js",
     "seed": "node seed/seed.js",
     "reset-db": "node seed/reset-db.js",
