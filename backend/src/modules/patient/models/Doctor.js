@@ -21,8 +21,8 @@ const doctorSchema = new mongoose.Schema(
     qualifications: { type: String, default: '' },
     experienceYears: { type: Number, default: 0 },
     availableDays: { type: [String], default: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] },
-    // Bookable time slots for this doctor, 24h 'HH:mm'. Admin-managed. The
-    // appointment flow offers exactly these (minus already-booked ones).
+    // Seeded time slots, 24h 'HH:mm'. Used only until the doctor sets their own
+    // hours; patients are offered 15-minute slots (see doctorSchedule.js).
     slots: { type: [String], default: ['09:00', '09:30', '10:00', '10:30', '11:00', '12:00', '12:30', '13:00'] },
     // Optional per-doctor booking cut-off ('HH:mm'). When set it overrides the
     // hospital-wide BOOKING_END (1:00 PM) for THIS doctor only — so a doctor who
@@ -33,7 +33,13 @@ const doctorSchema = new mongoose.Schema(
     // patient booking flow; this keeps the doctor's exact per-day config.
     availabilityDetail: { type: Array, default: [] },
     room: { type: String, default: '' },
+    // Admin switch: false = doctor removed from the hospital list.
     active: { type: Boolean, default: true },
+    // Doctor's own on/off switch from the doctor portal. false = patients
+    // cannot see or book this doctor until the doctor turns it back on.
+    available: { type: Boolean, default: true },
+    // Version of the one-time schedule update applied at startup.
+    scheduleVersion: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

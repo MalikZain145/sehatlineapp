@@ -27,7 +27,7 @@ const DOCTORS = [
     keywords: ['blood pressure', 'bp', 'high bp', 'hypertension'], availableDays: ['Mon', 'Tue', 'Thu', 'Sat'], slots: MORNING },
   { doctorId: 'opd_htn_2', name: 'Dr. Ayesha Tariq', specialization: 'Consultant Physician (Hypertension)', department: 'cardiology', room: 'C-104',
     experienceYears: 10, qualifications: 'MBBS, FCPS (Medicine)', conditions: ['Hypertension'],
-    keywords: ['blood pressure', 'bp', 'high bp', 'hypertension'], availableDays: ['Tue', 'Wed', 'Fri'], slots: LATE },
+    keywords: ['blood pressure', 'bp', 'high bp', 'hypertension'], availableDays: ['Tue', 'Wed', 'Fri'], slots: LATE, bookingEnd: '15:00' },
 
   // Diabetes - Endocrinology
   { doctorId: 'opd_diab_1', name: 'Dr. Muhammad Khan', specialization: 'Diabetologist', department: 'endocrinology', room: 'E-201',
@@ -120,6 +120,28 @@ async function ensureOpdDoctors() {
   return added;
 }
 
+// One-time schedule updates for doctors already in the database. Runs at
+// startup; each update is applied once (tracked by scheduleVersion), so hours a
+// doctor later sets from the portal are never overwritten.
+const SCHEDULE_VERSION = 2;
+async function applyScheduleUpdates() {
+  const pending = await Doctor.find({ scheduleVersion: { $lt: SCHEDULE_VERSION } });
+  for (const doc of pending) {
+    // Dr. Ayesha Tariq takes bookings until 3:00 PM.
+    if (doc.doctorId === 'opd_htn_2') {
+      if (doc.availabilityDetail?.length) {
+        doc.availabilityDetail = doc.availabilityDetail.map((d) => (d && d.available ? { ...d, end: '15:00' } : d));
+        doc.markModified('availabilityDetail');
+      } else {
+        doc.bookingEnd = '15:00';
+      }
+    }
+    doc.scheduleVersion = SCHEDULE_VERSION;
+    await doc.save();
+  }
+  return pending.length;
+}
+
 if (require.main === module) {
   (async () => {
     await mongoose.connect(env.mongoUri);
@@ -130,4 +152,4 @@ if (require.main === module) {
   })();
 }
 
-module.exports = { seedDoctors, ensureOpdDoctors, DOCTORS };
+module.exports = { seedDoctors, ensureOpdDoctors, applyScheduleUpdates, DOCTORS };

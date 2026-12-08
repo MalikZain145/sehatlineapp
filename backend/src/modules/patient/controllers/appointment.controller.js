@@ -18,6 +18,7 @@ const { scorePatient, buildPatient } = require('../../../services/priority.dl.se
 const { findPendingFeedback } = require('./feedback.controller');
 const { estimateWaitForPosition } = require('../services/queueing.service');
 const { getConsultMin } = require('../services/consultPace');
+const schedule = require('../services/doctorSchedule');
 const logger = require('../../../utils/logger');
 
 // Score a patient's triage priority using their latest vitals + profile.
@@ -37,10 +38,6 @@ function fail(res, status, message, code) {
 
 function io(req) { return req.app.get('io'); }
 
-// Fallback slots / days if a doctor row has none (should not happen after
-// seeding, but keeps the endpoint safe).
-const DEFAULT_SLOTS = ['09:00', '09:30', '10:00', '10:30', '11:00', '12:00', '12:30', '13:00'];
-const DEFAULT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
 // 'YYYY-MM-DD' → short weekday name ('Mon'...'Sun'), timezone-safe.
 function weekdayOf(dateStr) {
@@ -49,12 +46,11 @@ function weekdayOf(dateStr) {
   return names[new Date(y, (m || 1) - 1, d || 1).getDay()];
 }
 
-// Hospital session: doctors sit Monday–Saturday. Booking is open 8:00 AM to
-// 1:00 PM; the doctor keeps seeing already-booked patients until the session
-// ends at 2:00 PM. So NO new booking after 1 PM, and Sundays are closed.
+// Hospital session: doctors sit Monday–Saturday (Sundays closed). Each doctor
+// sets their own working hours; booking for a day closes at the end of that
+// doctor's hours (1:00 PM when a doctor has not set any).
 const SESSION_START = '08:00';
-const BOOKING_END = '13:00';  // 1:00 PM — booking window closes (no slots at/after)
-const SESSION_END = '14:00';  // 2:00 PM — doctors finish seeing booked patients
+const BOOKING_END = schedule.DEFAULT_END;
 
 function nowParts() {
   // Hospital local time (process.env.TZ = Asia/Karachi, see utils/dates).
@@ -86,17 +82,21 @@ function label12(t24) {
   return `${hh}:${String(m).padStart(2, '0')} ${mer}`;
 }
 
-// Load a doctor's bookable slots + available days from the DB.
-async function doctorAvailability(doctorId) {
-  if (!doctorId) return { slots: DEFAULT_SLOTS, availableDays: DEFAULT_DAYS, doctor: null };
-  const Doctor = require('../models/Doctor');
-  const doctor = await Doctor.findOne({ doctorId });
-  return {
-    slots: doctor?.slots?.length ? doctor.slots : DEFAULT_SLOTS,
-    availableDays: doctor?.availableDays?.length ? doctor.availableDays : DEFAULT_DAYS,
-    bookingEnd: doctor?.bookingEnd || '',
-    doctor,
-  };
+// Check a doctor + date + time against the doctor's own schedule.
+// Returns null when bookable, otherwise { message, code }.
+function checkDoctorSlot(docRow, date, time) {
+  if (!schedule.isAvailable(docRow)) {
+    return { message: `${docRow.name} is not taking appointments right now. Please choose another doctor.`, code: 'DOCTOR_OFF' };
+  }
+  const weekday = weekdayOf(date);
+  const hours = schedule.dayHours(docRow, weekday);
+  if (!hours) return { message: `${docRow.name} is not available on ${weekday}. Please pick another day.`, code: 'DAY_OFF' };
+  if (!schedule.daySlots(docRow, weekday).includes(time)) {
+    return { message: 'This time is not in the doctor’s available slots.', code: 'BAD_SLOT' };
+  }
+  const session = slotBookable(date, time, hours.end);
+  if (!session.ok) return { message: session.reason, code: 'SESSION_CLOSED' };
+  return null;
 }
 
 // ── GET available slots for a doctor on a date ────────────────────────────
@@ -108,10 +108,15 @@ async function getSlots(req, res, next) {
     const { date, doctorId } = req.query;
     if (!date) return fail(res, 400, 'date is required', 'NO_DATE');
 
-    const { slots: doctorSlots, availableDays, bookingEnd } = await doctorAvailability(doctorId);
+    const Doctor = require('../models/Doctor');
+    const doctor = doctorId ? await Doctor.findOne({ doctorId }).lean() : null;
     const weekday = weekdayOf(date);
-    const dayAvailable = availableDays.includes(weekday);
-    const endLimit = /^\d{2}:\d{2}$/.test(bookingEnd) ? bookingEnd : BOOKING_END;
+    const onDuty = doctorId ? schedule.isAvailable(doctor) : true;
+    const hours = schedule.dayHours(doctor, weekday);
+    const dayAvailable = onDuty && !!hours;
+    const doctorSlots = hours ? schedule.slotsBetween(hours.start, hours.end) : [];
+    const availableDays = schedule.workingDays(doctor);
+    const endLimit = hours ? hours.end : BOOKING_END;
 
     // Slots already taken for this doctor+date.
     const taken = await Appointment.find({
@@ -129,7 +134,7 @@ async function getSlots(req, res, next) {
 
     const slots = doctorSlots.map((time) => {
       if (!dayAvailable) {
-        return { time, available: false, reason: `Doctor not available on ${weekday}` };
+        return { time, available: false, reason: onDuty ? `Doctor not available on ${weekday}` : 'Doctor is not taking appointments right now' };
       }
       // Hospital session window (Mon–Sat, nothing in the past), honouring this
       // doctor's own booking cut-off when they sit later than the default.
@@ -156,7 +161,9 @@ async function getSlots(req, res, next) {
       weekday,
       dayAvailable: dayAvailable && weekday !== 'Sun' && !sessionClosedToday,
       sessionClosedToday,
-      sessionHours: { start: SESSION_START, bookingEnd: endLimit, end: SESSION_END },
+      onDuty,
+      slotMinutes: schedule.SLOT_MIN,
+      sessionHours: { start: hours ? hours.start : SESSION_START, bookingEnd: endLimit, end: endLimit },
       availableDays,
       slots,
     });
@@ -179,20 +186,9 @@ async function bookAppointment(req, res, next) {
     const docRow = await Doctor.findOne({ doctorId });
     if (!docRow) return fail(res, 404, 'Selected doctor not found.', 'NO_DOCTOR');
 
-    const availableDays = docRow.availableDays?.length ? docRow.availableDays : DEFAULT_DAYS;
-    const docSlots = docRow.slots?.length ? docRow.slots : DEFAULT_SLOTS;
-    if (!availableDays.includes(weekdayOf(date))) {
-      return fail(res, 400, `${docRow.name} is not available on ${weekdayOf(date)}. Please pick another day.`, 'DAY_OFF');
-    }
-    if (!docSlots.includes(time)) {
-      return fail(res, 400, 'This time is not in the doctor’s available slots.', 'BAD_SLOT');
-    }
-    // Session rule: Mon–Sat, no same-day slot in the past, and within this
-    // doctor's booking window (their own cut-off, else the hospital default).
-    const session = slotBookable(date, time, docRow.bookingEnd);
-    if (!session.ok) {
-      return fail(res, 400, session.reason, 'SESSION_CLOSED');
-    }
+    // On duty, working that day, a real 15-minute slot, not in the past.
+    const problem = checkDoctorSlot(docRow, date, time);
+    if (problem) return fail(res, 400, problem.message, problem.code);
 
     // MANDATORY: rate the previous doctor visit before booking a new one.
     const pendingFb = await findPendingFeedback(req.user._id);
@@ -437,14 +433,9 @@ async function reschedule(req, res, next) {
     const Doctor = require('../models/Doctor');
     const targetDoctorId = doctorId || a.doctorId;
     const docRow = await Doctor.findOne({ doctorId: targetDoctorId });
-    const availableDays = docRow?.availableDays?.length ? docRow.availableDays : DEFAULT_DAYS;
-    const docSlots = docRow?.slots?.length ? docRow.slots : DEFAULT_SLOTS;
-    if (!availableDays.includes(weekdayOf(date))) {
-      return fail(res, 400, `Doctor not available on ${weekdayOf(date)}. Pick another day.`, 'DAY_OFF');
-    }
-    if (!docSlots.includes(time)) return fail(res, 400, 'Invalid slot for this doctor.', 'BAD_SLOT');
-    const session = slotBookable(date, time, docRow?.bookingEnd);
-    if (!session.ok) return fail(res, 400, session.reason, 'SESSION_CLOSED');
+    if (!docRow) return fail(res, 404, 'Selected doctor not found.', 'NO_DOCTOR');
+    const problem = checkDoctorSlot(docRow, date, time);
+    if (problem) return fail(res, 400, problem.message, problem.code);
 
     const doctor = docRow ? { id: docRow.doctorId, name: docRow.name, department: docRow.department || a.department } : { id: a.doctorId, name: a.doctorName, department: a.department };
 
@@ -481,13 +472,21 @@ async function reschedule(req, res, next) {
 async function getDoctors(req, res, next) {
   try {
     const Doctor = require('../models/Doctor');
+    // Doctors who switched themselves off are hidden from booking.
     const doctors = await Doctor.find({
       active: { $ne: false },
+      available: { $ne: false },
       category: { $ne: 'chronic' },
       department: { $nin: ['chronic', 'chronic_opd'] },
       doctorId: { $not: /^chronic/ },
-    }).sort({ department: 1, name: 1 });
-    return res.json({ success: true, doctors });
+    }).sort({ department: 1, name: 1 }).lean();
+    // Days and 15-minute slots as the patient will be offered them.
+    const list = doctors.map((d) => {
+      const availableDays = schedule.workingDays(d);
+      const slots = [...new Set(availableDays.flatMap((day) => schedule.daySlots(d, day)))].sort();
+      return { ...d, availableDays, slots };
+    });
+    return res.json({ success: true, doctors: list });
   } catch (err) {
     next(err);
   }
@@ -540,5 +539,5 @@ module.exports = {
   getSlots, bookAppointment, myAppointments, getAppointment, getActiveAppointment,
   cancelAppointment, reschedule, getDoctors, verifyAppointmentPublic,
   // exported for tests
-  _internals: { slotBookable, weekdayOf, SESSION_START, SESSION_END },
+  _internals: { slotBookable, weekdayOf, SESSION_START },
 };

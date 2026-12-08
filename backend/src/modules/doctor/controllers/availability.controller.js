@@ -11,6 +11,7 @@
 const Doctor = require('../../patient/models/Doctor');
 const User = require('../../auth/models/User');
 const { fail } = require('../services/doctor.service');
+const { SLOT_MIN, dayHours, FULL_DAY } = require('../../patient/services/doctorSchedule');
 
 // Full weekday name → the short name the patient booking flow uses.
 const SHORT_DAY = {
@@ -40,7 +41,7 @@ function toHHMM(mins) {
 }
 
 // From the per-day detail, derive availableDays (short names) + slots (union of
-// each available day's [start,end) at 30-min steps, deduped + sorted).
+// each available day's [start,end) at 15-min steps, deduped + sorted).
 function derive(detail) {
   const availableDays = [];
   const slotSet = new Set();
@@ -50,24 +51,38 @@ function derive(detail) {
     if (short) availableDays.push(short);
     const s = toMin(d.start), e = toMin(d.end);
     if (s == null || e == null || e <= s) continue;
-    for (let t = s; t < e; t += 30) slotSet.add(t);
+    for (let t = s; t + SLOT_MIN <= e; t += SLOT_MIN) slotSet.add(t);
   }
   const slots = [...slotSet].sort((a, b) => a - b).map(toHHMM);
   return { availableDays, slots };
+}
+
+// The doctor's present schedule written as per-day rows.
+function currentDetail(doc) {
+  return Object.entries(FULL_DAY).map(([short, day]) => {
+    const h = short === 'Sun' ? null : dayHours(doc, short);
+    return h
+      ? { day, start: h.start, end: h.end, available: true }
+      : { day, start: '--:--', end: '--:--', available: false };
+  });
 }
 
 async function getAvailability(req, res, next) {
   try {
     const doctorId = req.user.doctorId;
     const doc = doctorId ? await Doctor.findOne({ doctorId }).lean() : null;
-    const detail = (doc?.availabilityDetail?.length ? doc.availabilityDetail : DEFAULT_DETAIL);
+    // No hours saved yet → show the schedule patients currently see.
+    const detail = doc?.availabilityDetail?.length
+      ? doc.availabilityDetail
+      : doc ? currentDetail(doc) : DEFAULT_DETAIL;
     // On-duty: prefer the linked Doctor row; otherwise the account's own flag.
-    const active = doc ? (doc.active !== false) : (req.user.onDuty !== false);
+    const active = doc ? (doc.available !== false) : (req.user.onDuty !== false);
     return res.json({
       success: true,
       detail,
       availableDays: doc?.availableDays || [],
       slots: doc?.slots || [],
+      slotMinutes: SLOT_MIN,
       active,
     });
   } catch (err) { next(err); }
@@ -87,7 +102,7 @@ async function updateAvailability(req, res, next) {
     }
     // On-duty status (optional). false → patients can't see/book this doctor.
     let onDuty;
-    if (typeof req.body?.active === 'boolean') { update.active = req.body.active; onDuty = req.body.active; }
+    if (typeof req.body?.active === 'boolean') { update.available = req.body.active; onDuty = req.body.active; }
 
     if (!Object.keys(update).length) return fail(res, 400, 'Nothing to update.', 'BAD_INPUT');
 
@@ -106,7 +121,7 @@ async function updateAvailability(req, res, next) {
       ? await Doctor.findOneAndUpdate({ doctorId }, { $set: update }, { new: true }).lean()
       : null;
 
-    const active = doc ? (doc.active !== false) : (typeof onDuty === 'boolean' ? onDuty : (req.user.onDuty !== false));
+    const active = doc ? (doc.available !== false) : (typeof onDuty === 'boolean' ? onDuty : (req.user.onDuty !== false));
     return res.json({
       success: true,
       message: 'Availability updated',

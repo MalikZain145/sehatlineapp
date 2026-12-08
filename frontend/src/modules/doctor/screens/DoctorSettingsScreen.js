@@ -124,6 +124,14 @@ const DoctorSettingsScreen = ({
           if (typeof s.autoSaveNotes === 'boolean') setAutoSaveNotes(s.autoSaveNotes);
           if (typeof s.acceptEmergency === 'boolean') setAcceptEmergency(s.acceptEmergency);
         }
+      } catch (e) {/* offline — keep local values */}
+      // On/off duty comes from the server, so it matches what patients see.
+      try {
+        const av = await doctorService.getAvailability();
+        if (typeof av?.active === 'boolean') {
+          setIsAvailable(av.active);
+          await AsyncStorage.setItem(SETTINGS_KEYS.available, JSON.stringify(av.active));
+        }
       } catch (e) { /* offline — local values stand */ }
     } catch (error) {
       console.error('Error loading settings:', error);

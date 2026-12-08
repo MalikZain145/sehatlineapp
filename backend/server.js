@@ -79,9 +79,10 @@ async function start() {
   // Make sure all 16 OPD doctors (2 per chronic condition) exist, also on
   // databases that were seeded before they were added. Never overwrites edits.
   try {
-    const { ensureOpdDoctors } = require('./seed/seed-doctors');
+    const { ensureOpdDoctors, applyScheduleUpdates } = require('./seed/seed-doctors');
     const added = await ensureOpdDoctors();
     if (added) console.log(`\x1b[32m[seed] Added ${added} OPD doctor(s).\x1b[0m`);
+    await applyScheduleUpdates();
   } catch (e) {
     console.warn('\x1b[33m[seed] OPD doctor check skipped:', e.message, '\x1b[0m');
   }

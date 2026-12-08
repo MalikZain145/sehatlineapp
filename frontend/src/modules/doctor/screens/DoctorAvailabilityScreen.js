@@ -120,7 +120,7 @@ const DoctorAvailabilityScreen = ({
       updated[index].end = '--:--';
     } else {
       updated[index].start = '09:00';
-      updated[index].end = '17:00';
+      updated[index].end = '13:00';
     }
     saveAvailability(updated);
   };
@@ -132,6 +132,15 @@ const DoctorAvailabilityScreen = ({
     setShowTimeModal(true);
   };
   const saveTime = () => {
+    const valid = t => /^\d{2}:\d{2}$/.test(t) && Number(t.slice(0, 2)) < 24 && Number(t.slice(3)) < 60;
+    if (!valid(tempStart) || !valid(tempEnd) || tempEnd <= tempStart) {
+      showInfo({
+        title: 'Invalid time',
+        message: 'Enter start and end in 24-hour format (e.g. 09:00 and 15:00). End must be after start.',
+        icon: 'alert-circle'
+      });
+      return;
+    }
     if (!tempStart || !tempEnd) {
       showInfo({
         title: 'Error',
@@ -215,7 +224,7 @@ const DoctorAvailabilityScreen = ({
         <View style={[styles.infoCard, SHADOWS.small]}>
           <Ionicons name="information-circle-outline" size={wp(4.5)} color={COLORS.primary} />
           <Text style={styles.infoText}>
-            Toggle days on/off and tap time to edit working hours.
+            Toggle days on/off and tap time to set your hours. Patients book 15-minute slots within these hours.
           </Text>
         </View>
 
