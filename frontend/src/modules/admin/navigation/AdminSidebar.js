@@ -99,7 +99,7 @@ export default function AdminSidebar(props) {
             <Text style={{ color: COLORS.primary }}>Sehat</Text>
             <Text style={{ color: isDark ? '#FFFFFF' : '#1E293B' }}>Line</Text>
           </Text>
-          <Text style={styles.footerSub}>CDA Hospital, Islamabad</Text>
+          <Text style={styles.footerSub}>Chronic Healthcare Portal</Text>
         </View>
       </View>
     </View>

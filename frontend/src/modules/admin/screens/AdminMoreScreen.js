@@ -104,7 +104,7 @@ export default function AdminMoreScreen({ navigation }) {
           <Text style={styles.footer}>
             <Text style={{ color: COLORS.primary }}>Sehat</Text>
             <Text style={{ color: isDark ? '#FFFFFF' : '#1E293B' }}>Line</Text>
-            <Text style={{ color: COLORS.textLight }}>  ·  CDA Hospital, Islamabad</Text>
+            <Text style={{ color: COLORS.textLight }}>  ·  Chronic Healthcare Portal</Text>
           </Text>
         </View>
       </ScrollView>

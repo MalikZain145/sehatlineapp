@@ -496,7 +496,7 @@ const LabDashboardScreen = ({
       return;
     }
     try {
-      const msg = `CDA Hospital - Laboratory Token\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `Token: ${activeToken.token}\n` + `Patient: ${activeToken.patientName || userData?.name || 'Patient'}\n` + `Position: ${currentServing?.position || 'N/A'}\n` + `Wait Time: ${currentServing?.waitTime || 'N/A'} mins\n` + `Test: ${activeToken.departmentData?.testType || 'Lab Test'}\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `CDA Hospital Islamabad\n` + `SehatLine - Digital Laboratory`;
+      const msg = `SehatLine - Laboratory Token\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `Token: ${activeToken.token}\n` + `Patient: ${activeToken.patientName || userData?.name || 'Patient'}\n` + `Position: ${currentServing?.position || 'N/A'}\n` + `Wait Time: ${currentServing?.waitTime || 'N/A'} mins\n` + `Test: ${activeToken.departmentData?.testType || 'Lab Test'}\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `Chronic Healthcare Portal\n` + `SehatLine - Digital Laboratory`;
       await Share.share({
         message: msg,
         title: 'Laboratory Token'
@@ -565,7 +565,7 @@ const LabDashboardScreen = ({
       return;
     }
     try {
-      const message = `LABORATORY REPORT\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `CDA Hospital Islamabad\n` + `Patient: ${item.patientName}\n` + `Token: ${item.token}\n` + `Date: ${item.date}\n` + `Test: ${item.departmentData?.testType || 'Lab Test'}\n` + `Notes: ${item.report.notes}\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `Status: Report Ready`;
+      const message = `LABORATORY REPORT\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `Chronic Healthcare Portal\n` + `Patient: ${item.patientName}\n` + `Token: ${item.token}\n` + `Date: ${item.date}\n` + `Test: ${item.departmentData?.testType || 'Lab Test'}\n` + `Notes: ${item.report.notes}\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `Status: Report Ready`;
       await Share.share({
         message: message,
         title: 'Lab Report'
@@ -1046,7 +1046,7 @@ const LabDashboardScreen = ({
 
         <TouchableOpacity style={[styles.helpItem, {
         borderColor: '#F59E0B40'
-      }]} onPress={() => Alert.alert('Contact Lab', 'Visit the laboratory counter at CDA Hospital or call 051-1234567 during working hours (8:00 AM - 4:00 PM).')}>
+      }]} onPress={() => Alert.alert('Contact Lab', 'Visit the laboratory counter at the hospital or call 051-1234567 during working hours (8:00 AM - 4:00 PM).')}>
           <View style={[styles.helpIcon, {
           backgroundColor: '#F59E0B10'
         }]}>
@@ -1116,7 +1116,7 @@ const LabDashboardScreen = ({
                 x: 1,
                 y: 1
               }}>
-                    <Text style={styles.tokenModalLabel}>CDA HOSPITAL</Text>
+                    <Text style={styles.tokenModalLabel}>SEHATLINE</Text>
                     <Text style={styles.tokenModalNumber}>{tokenNumber}</Text>
                     
                     <View style={styles.tokenModalQR}>
