@@ -219,7 +219,7 @@ export default function PrivacyPolicyScreen() {
     },
   ]}
 >
-            Hospital records are retained according to CDA Hospital
+            Hospital records are retained according to hospital
             policies and applicable healthcare regulations. Records are
             maintained only for authorized medical and administrative
             purposes.
@@ -282,8 +282,8 @@ export default function PrivacyPolicyScreen() {
     },
   ]}
 >
-            CDA Hospital Islamabad{"\n\n"}
-            Email: support@cdahospital.pk{"\n"}
+            Chronic Healthcare Portal{"\n\n"}
+            Email: support@sehatline.com{"\n"}
             Phone: +92-51-9200000
           </Text>
         </View>

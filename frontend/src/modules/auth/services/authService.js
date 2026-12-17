@@ -43,7 +43,7 @@ async function fingerprintLogin({ fingerprintToken, email }) {
 // ---- CNIC verification (live QR scan, no image) ----
 // qrData = the text of the QR code on the back of the CNIC, read live by the
 // camera. The backend checks it matches the typed CNIC and that the CNIC (and
-// CDA card) is not registered yet, then returns { token } for signup.
+// Hospital card) is not registered yet, then returns { token } for signup.
 async function verifyCnicQr({ qrData, cnic, cdaCard }) {
   return api.post('/auth/cnic/verify-qr', { qrData, cnic, cdaCard });
 }

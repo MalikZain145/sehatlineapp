@@ -3,7 +3,7 @@
 // Tapping a report opens this: the header status, plain-language suggestions
 // for anything out of range, and the complete results table with reference
 // ranges. "Download PDF" renders a proper hospital report:
-//   Capital Hospital · Capital Development Authority (CDA) · G-6/2, Islamabad
+//   SehatLine · Chronic Healthcare Portal
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
@@ -103,9 +103,9 @@ export default function ReportDetailScreen({
       .stamp { margin-top:20px; font-size:11px; color:#94a3b8; }
     </style></head><body>
       <div class="hosp">
-        <h1>CAPITAL HOSPITAL</h1>
-        <div class="cda">Capital Development Authority (CDA)</div>
-        <div class="addr">G-6/2, Islamabad · ${report.labName || 'Clinical Laboratory'}</div>
+        <h1>SEHATLINE</h1>
+        <div class="cda">Chronic Healthcare Portal</div>
+        <div class="addr">${report.labName || 'Clinical Laboratory'}</div>
       </div>
       <div class="meta">
         <div>
@@ -126,7 +126,7 @@ export default function ReportDetailScreen({
       </table>
       <div class="remarks"><b>Impression:</b> ${analysis.summary}${report.remarks ? '<br/><b>Remarks:</b> ' + report.remarks : ''}</div>
       <div class="stamp">This is a system-generated report from SehatLine. Verified by the issuing laboratory.</div>
-      <div class="foot">Capital Hospital · CDA · G-6/2, Islamabad — SehatLine Digital Health</div>
+      <div class="foot">SehatLine · Chronic Healthcare Portal</div>
     </body></html>`;
   };
   const download = async () => {

@@ -115,7 +115,7 @@ export default function AdminDashboardScreen({ navigation }) {
               <Image source={isDark ? LOGO_DARK : LOGO} style={styles.logo} resizeMode="contain" />
             </View>
             <Text style={styles.brandTitle}>SEHATLINE</Text>
-            <Text style={styles.brandSub}>CDA Hospital Administration</Text>
+            <Text style={styles.brandSub}>Hospital Administration</Text>
           </View>
         </View>
 

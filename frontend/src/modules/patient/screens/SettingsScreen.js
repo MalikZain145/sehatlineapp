@@ -115,7 +115,7 @@ export default function SettingsScreen({
   const shareApp = async () => {
     try {
       await Share.share({
-        message: 'SehatLine — skip the queue at CDA Hospital, Islamabad. Book, track and collect, all from your phone.'
+        message: 'SehatLine — skip the hospital queue. Book, track and collect, all from your phone.'
       });
     } catch (e) {/* user dismissed */}
   };
@@ -201,7 +201,7 @@ export default function SettingsScreen({
         </TouchableOpacity>
 
         <Text style={styles.version}>SehatLine v{APP_VERSION}</Text>
-        <Text style={styles.versionSub}>CDA Hospital • Islamabad</Text>
+        <Text style={styles.versionSub}>Chronic Healthcare Portal</Text>
 
         <View style={{
         height: bottomInset

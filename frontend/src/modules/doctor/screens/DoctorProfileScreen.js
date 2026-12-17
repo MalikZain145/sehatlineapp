@@ -53,7 +53,7 @@ const DoctorProfileScreen = ({
         name: 'Dr. Ahmed Khan',
         designation: 'Consultant Cardiologist',
         department: 'Cardiology Department',
-        hospital: 'Capital Hospital CDA',
+        hospital: 'SehatLine',
         room: 'Room 12',
         employeeId: 'DR-1024',
         qualification: 'MBBS, FCPS (Cardiology)',
@@ -440,7 +440,7 @@ const DoctorProfileScreen = ({
 
 
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Capital Hospital CDA</Text>
+          <Text style={styles.footerText}>SehatLine</Text>
           <Text style={styles.footerSub}>SehatLine v{APP_VERSION}</Text>
         </View>
       </ScrollView>

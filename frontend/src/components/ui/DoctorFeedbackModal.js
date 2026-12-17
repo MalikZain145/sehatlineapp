@@ -138,7 +138,7 @@ export default function DoctorFeedbackModal({
             <TouchableOpacity style={styles.submitBtn} onPress={submit} disabled={busy} activeOpacity={0.9}>
               {busy ? <ActivityIndicator color="#FFF" /> : <Text style={styles.submitText}>Submit Feedback</Text>}
             </TouchableOpacity>
-            <Text style={styles.footNote}>This helps CDA Hospital keep care safe and fair for everyone.</Text>
+            <Text style={styles.footNote}>This helps the hospital keep care safe and fair for everyone.</Text>
           </ScrollView>
         </View>
       </View>

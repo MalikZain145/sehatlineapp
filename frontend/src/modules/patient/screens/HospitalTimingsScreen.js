@@ -225,13 +225,13 @@ const HospitalTimingsScreen = ({
               <Text style={styles.todayTime}>{formattedTime}</Text>
               
             </View>
-            <Text style={styles.todaySub}>CDA Hospital • Islamabad</Text>
+            <Text style={styles.todaySub}>Chronic Healthcare Portal</Text>
           </View>
 
           {timings.map(item => renderTimingCard(item))}
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>SehatLine • CDA Hospital Islamabad</Text>
+            <Text style={styles.footerText}>SehatLine • Chronic Healthcare Portal</Text>
             <Text style={styles.footerSub}>Timings subject to change on public holidays</Text>
           </View>
         </ScrollView>

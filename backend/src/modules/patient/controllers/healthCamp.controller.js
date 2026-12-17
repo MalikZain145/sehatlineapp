@@ -107,12 +107,12 @@ async function seedDemoCamps(req, res, next) {
 
     const d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
     const camps = [
-      { title: 'Free Diabetes Screening Camp', category: 'Diabetes', description: 'Free blood sugar (fasting & random) testing and diabetes counselling for all ages.', date: d(2), startTime: '09:00', endTime: '13:00', venue: 'Capital Hospital, G-6/2', city: 'Islamabad', capacity: 100 },
-      { title: 'Blood Pressure & Heart Check', category: 'Blood Pressure', description: 'Free BP measurement, ECG for high-risk patients, and heart-health advice.', date: d(5), startTime: '09:00', endTime: '12:00', venue: 'Capital Hospital OPD Block', city: 'Islamabad', capacity: 80 },
-      { title: 'Free Eye Screening Camp', category: 'Eye', description: 'Vision testing, glaucoma and cataract screening, free reading glasses for the elderly.', date: d(9), startTime: '10:00', endTime: '14:00', venue: 'Capital Hospital, G-6/2', city: 'Islamabad', capacity: 60 },
-      { title: 'Hepatitis B & C Free Testing', category: 'Hepatitis', description: 'Free hepatitis screening and vaccination guidance. Confidential and free of cost.', date: d(14), startTime: '09:00', endTime: '13:00', venue: 'Capital Hospital Lab', city: 'Islamabad', capacity: 0 },
+      { title: 'Free Diabetes Screening Camp', category: 'Diabetes', description: 'Free blood sugar (fasting & random) testing and diabetes counselling for all ages.', date: d(2), startTime: '09:00', endTime: '13:00', venue: 'Hospital OPD Block', city: 'Islamabad', capacity: 100 },
+      { title: 'Blood Pressure & Heart Check', category: 'Blood Pressure', description: 'Free BP measurement, ECG for high-risk patients, and heart-health advice.', date: d(5), startTime: '09:00', endTime: '12:00', venue: 'Hospital OPD Block', city: 'Islamabad', capacity: 80 },
+      { title: 'Free Eye Screening Camp', category: 'Eye', description: 'Vision testing, glaucoma and cataract screening, free reading glasses for the elderly.', date: d(9), startTime: '10:00', endTime: '14:00', venue: 'Hospital OPD Block', city: 'Islamabad', capacity: 60 },
+      { title: 'Hepatitis B & C Free Testing', category: 'Hepatitis', description: 'Free hepatitis screening and vaccination guidance. Confidential and free of cost.', date: d(14), startTime: '09:00', endTime: '13:00', venue: 'Hospital Laboratory', city: 'Islamabad', capacity: 0 },
     ];
-    const docs = camps.map((c) => ({ ...c, organizer: 'Capital Hospital (CDA)', free: true, active: true }));
+    const docs = camps.map((c) => ({ ...c, organizer: 'SehatLine', free: true, active: true }));
     await HealthCamp.insertMany(docs);
     logger.db('INSERT', 'HealthCamp', `${docs.length} demo camps seeded`);
     return res.status(201).json({ success: true, message: `${docs.length} upcoming camps added.`, created: docs.length });

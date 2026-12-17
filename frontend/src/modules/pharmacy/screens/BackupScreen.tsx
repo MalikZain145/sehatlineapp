@@ -131,7 +131,7 @@ export default function BackupScreen() {
           )}
         </TouchableOpacity>
         <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginBottom: 18, textAlign: "center" }}>
-          Auto-backup runs daily at 2:00 PM · Capital Hospital, CDA G-6/2 Islamabad
+          Auto-backup runs daily at 2:00 PM
         </Text>
 
         {loading ? (

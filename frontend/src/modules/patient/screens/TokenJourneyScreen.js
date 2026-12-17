@@ -7,7 +7,7 @@
 //   Pharmacy
 //     → pharmacist calls next → app asks "Take a Lab Token?"
 //        • Get Lab Token → Laboratory
-//        • Mark Complete → "Thank You for choosing CDA Hospital" → Home
+//        • Mark Complete → "Thank You for choosing SehatLine" → Home
 //
 // While the journey is active the BACK button is LOCKED.
 // When the patient becomes "Now Serving", a notification fires:
@@ -382,7 +382,7 @@ export default function TokenJourneyScreen({
     }} />
 
       {/* Themed Thank You (replaces plain Alert) */}
-      <ThemedPrompt visible={thankYou} variant="success" icon="checkmark-circle" title="Thank You!" message="Thank You for choosing CDA Hospital. We wish you good health." primaryLabel="Back to Home" onPrimary={() => {
+      <ThemedPrompt visible={thankYou} variant="success" icon="checkmark-circle" title="Thank You!" message="Thank You for choosing SehatLine. We wish you good health." primaryLabel="Back to Home" onPrimary={() => {
       setThankYou(false);
       navigation.reset({
         index: 0,

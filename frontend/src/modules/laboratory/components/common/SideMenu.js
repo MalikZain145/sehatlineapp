@@ -133,7 +133,7 @@ export default function SideMenu({ visible, onClose }) {
                 <Text style={{ color: theme.dark ? "#FFFFFF" : "#1E293B" }}>Line</Text>
               </Text>
               <Text style={[styles.hospitalName, { color: theme.colors.textSecondary }]}>
-                CDA Hospital, Islamabad
+                Chronic Healthcare Portal
               </Text>
             </View>
           </View>

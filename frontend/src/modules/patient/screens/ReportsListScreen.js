@@ -2,7 +2,7 @@
 //
 // Reports are produced by the laboratory (future module) and land here. The
 // patient can search, open a report to see its full analysis (see
-// ReportDetailScreen), and download a proper Capital Hospital / CDA PDF.
+// ReportDetailScreen), and download a proper SehatLine PDF.
 // Redesigned to match the rest of the app (ScreenHeader, teal/mint cards).
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -116,7 +116,7 @@ export default function ReportsListScreen({
           {reports.length === 0 ? <View style={styles.empty}>
               <View style={styles.emptyIcon}><Ionicons name="document-text" size={34} color={COLORS.primary} /></View>
               <Text style={styles.emptyTitle}>No reports yet</Text>
-              <Text style={styles.emptySub}>Your lab reports from CDA Hospital will appear here once your tests are done. Tap a report to see its analysis and download it.</Text>
+              <Text style={styles.emptySub}>Your lab reports from the hospital will appear here once your tests are done. Tap a report to see its analysis and download it.</Text>
               {/* "Load Sample Reports" removed — it wrote FAKE reports into the patient's real record. */}
             </View> : <>
               {/* Summary */}

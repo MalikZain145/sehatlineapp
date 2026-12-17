@@ -119,7 +119,7 @@ export default function DashboardScreen() {
 
     <Text style={[styles.appHeaderTitle, { color: colors.text }]}>SEHATLINE</Text>
     <Text style={[styles.appHeaderSubtitle, { color: colors.textSecondary }]}>
-      CDA Hospital Laboratory
+      Hospital Laboratory
     </Text>
   </View>
 </View>

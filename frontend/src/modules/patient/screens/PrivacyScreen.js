@@ -89,13 +89,13 @@ export default function PrivacyScreen({
         {/* How data is held */}
         <Section title="Your Data">
           <Item icon="lock-closed-outline" title="Encrypted in transit and at rest" body="Your medical records, CNIC images and personal details are encrypted. Staff see only what their role requires." />
-          <Item icon="business-outline" title="Held by CDA Hospital" body="Your records belong to the hospital's medical system. SehatLine is the app you use to reach them." />
+          <Item icon="business-outline" title="Held by the hospital" body="Your records belong to the hospital's medical system. SehatLine is the app you use to reach them." />
           <Item icon="eye-off-outline" title="Never sold or shared" body="We do not sell your data, and we do not share it with advertisers or third parties." last />
         </Section>
 
         {/* What we store */}
         <Section title="What We Store">
-          <Bullet text="Your name, CNIC, CDA card number and date of birth — verified once at registration." />
+          <Bullet text="Your name, CNIC, Hospital card number and date of birth — verified once at registration." />
           <Bullet text="Blood group, allergies and chronic illnesses, as you enter them." />
           <Bullet text="Your queue tokens, appointments, orders and lab reports." />
           <Bullet text="CNIC photographs, kept only to prove your identity was verified." last />

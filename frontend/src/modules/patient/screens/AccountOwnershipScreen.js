@@ -111,7 +111,7 @@ export default function AccountOwnershipScreen({
           <View style={styles.warnBox}>
             <Ionicons name="alert-circle" size={14} color={COLORS.danger} />
             <Text style={styles.warnText}>
-              Your CNIC and CDA card will be released, so you could register again — but
+              Your CNIC and Hospital card will be released, so you could register again — but
               your history will be gone.
             </Text>
           </View>

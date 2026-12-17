@@ -131,7 +131,7 @@ return (
           },
         ]}
       >
-        CDA Hospital Pharmacy
+        Hospital Pharmacy
       </Text>
 
     </View>

@@ -217,7 +217,7 @@ export default function AboutAppScreen() {
     },
   ]}
 >
-            CDA Hospital Islamabad
+            Chronic Healthcare Portal
           </Text>
         </View>
 

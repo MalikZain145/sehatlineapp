@@ -7,7 +7,7 @@ import { topPad } from '../../../../utils/safeArea';
 import { BOTTOM_SPACE } from '../../../../utils/bottomInset';
 
 const SECTIONS = [
-  { h: "Information We Handle", b: "The laboratory module processes patient identity (name, CDA card / CNIC), the tests referred by the doctor, sample and processing status, and the results entered by lab staff. This data belongs to CDA Hospital and is used solely for the patient's care." },
+  { h: "Information We Handle", b: "The laboratory module processes patient identity (name, Hospital card / CNIC), the tests referred by the doctor, sample and processing status, and the results entered by lab staff. This data belongs to the hospital and is used solely for the patient's care." },
   { h: "How Reports Are Shared", b: "A completed report is delivered only to the patient it belongs to, inside their own SehatLine app, and to the referring doctor. Reports are never shared with third parties." },
   { h: "Staff Accountability", b: "Every status change and report is linked to the lab technician who performed it, so the hospital can audit the chain of custody for each sample." },
   { h: "Data Security", b: "Access is restricted to authenticated laboratory staff. Sessions are device-bound and time out automatically when idle." },
@@ -29,7 +29,7 @@ export default function PrivacyPolicyScreen({ navigation }) {
           </View>
         ))}
         <Text style={[styles.foot, { color: colors.textSecondary }]}>
-          CDA Hospital, Islamabad · Laboratory Services
+          Chronic Healthcare Portal · Laboratory Services
         </Text>
       </ScrollView>
     </View>

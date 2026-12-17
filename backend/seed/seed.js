@@ -68,12 +68,12 @@ const STAFF = [
   { name: 'System Administrator', email: 'admin@sehatline.com',    role: 'admin',      phone: '3007778899', password: 'admin123' },
 
   // Laboratory (main login: laboratory@sehatline.com / laboratory123)
-  { name: 'CDA Laboratory',        email: 'laboratory@sehatline.com', role: 'laboratory', phone: '3006660000', password: 'laboratory123' },
+  { name: 'Hospital Laboratory',        email: 'laboratory@sehatline.com', role: 'laboratory', phone: '3006660000', password: 'laboratory123' },
   { name: 'Lab Tech - Sara Malik', email: 'lab.sara@sehatline.pk', role: 'laboratory', phone: '3009990011' },
   { name: 'Lab Tech - Usman Raza', email: 'lab.usman@sehatline.pk',role: 'laboratory', phone: '3002223344' },
 
   // Pharmacists (main login: pharmacy@sehatline.com / pharmacy123)
-  { name: 'CDA Pharmacy',          email: 'pharmacy@sehatline.com',     role: 'pharmacy', phone: '3005550000', password: 'pharmacy123' },
+  { name: 'Hospital Pharmacy',          email: 'pharmacy@sehatline.com',     role: 'pharmacy', phone: '3005550000', password: 'pharmacy123' },
   { name: 'Pharmacist - Hina Shah', email: 'pharma.hina@sehatline.pk',  role: 'pharmacy', phone: '3005556677' },
   { name: 'Pharmacist - Ali Nawaz', email: 'pharma.ali@sehatline.pk',   role: 'pharmacy', phone: '3008889900' },
 ];

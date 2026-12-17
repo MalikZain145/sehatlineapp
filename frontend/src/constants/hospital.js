@@ -5,9 +5,8 @@
 // into the dialler, so a wrong number is worse than no number.
 
 export const HOSPITAL = {
-  name: 'CDA Hospital',
-  city: 'Islamabad',
-  address: 'Sector G-6/2, Islamabad, Pakistan',
+  name: 'SehatLine',
+  portal: 'Chronic Healthcare Portal',
 
   // Reception — general enquiries, appointment questions.
   reception: '+92511234567',
@@ -21,7 +20,7 @@ export const HOSPITAL = {
   ambulance: '115',
   ambulanceLabel: '115',
 
-  email: 'support@cdahospital.pk',
+  email: 'support@sehatline.com',
 
   // Opening hours for the OPD. The queue closes earlier than the building.
   opdHours: '9:00 AM – 2:00 PM',

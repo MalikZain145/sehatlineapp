@@ -110,7 +110,7 @@ export default function AppointmentDetailScreen({ navigation, route }) {
         {/* Token + QR */}
         <LinearGradient colors={[COLORS.primary, COLORS.tealDark || COLORS.secondary]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.tokenCard}>
           <View style={styles.tokenTop}>
-            <Text style={styles.hospital}>CDA HOSPITAL, ISLAMABAD</Text>
+            <Text style={styles.hospital}>SEHATLINE</Text>
             <View style={styles.statusPill}>
               <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
               <Text style={styles.statusText}>{appt.status}</Text>
@@ -146,7 +146,7 @@ export default function AppointmentDetailScreen({ navigation, route }) {
         <View style={styles.card}>
           {[
             ['time-outline', 'Arrive 15 minutes before your time.'],
-            ['id-card-outline', 'Bring your CNIC and CDA card.'],
+            ['id-card-outline', 'Bring your CNIC and Hospital card.'],
             ['document-text-outline', 'Carry previous reports and prescriptions.'],
           ].map(([icon, text]) => (
             <View key={text} style={styles.tip}>

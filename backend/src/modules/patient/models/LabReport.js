@@ -4,7 +4,7 @@
 // patient's tests are done. Each report carries its individual parameters
 // with reference ranges, so the app can analyse it, flag out-of-range
 // values, and suggest next steps. The report also keeps the issuing lab's
-// identity for the printable PDF (Capital Hospital, CDA, G-6/2 Islamabad).
+// identity for the printable PDF (SehatLine).
 
 const mongoose = require('mongoose');
 
@@ -37,11 +37,11 @@ const labReportSchema = new mongoose.Schema(
       age: { type: Number, default: 0 },
       gender: { type: String, default: '' },
       cnic: { type: String, default: '' },
-      mrn: { type: String, default: '' },          // medical record no. / CDA card
+      mrn: { type: String, default: '' },          // medical record no. / Hospital card
     },
 
     referredBy: { type: String, default: '' },      // doctor
-    labName: { type: String, default: 'Capital Hospital Laboratory' },
+    labName: { type: String, default: 'Hospital Laboratory' },
 
     collectedAt: { type: Date, default: Date.now },
     reportedAt: { type: Date, default: Date.now },

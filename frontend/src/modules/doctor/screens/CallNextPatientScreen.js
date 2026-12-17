@@ -683,7 +683,7 @@ const CallNextPatientScreen = ({
       notes: notes || 'N/A',
       doctorName: doctorName,
       department: doctorData.department || 'Cardiology',
-      hospital: doctorData.hospital || 'Capital Hospital CDA',
+      hospital: doctorData.hospital || 'SehatLine',
       completedAt: new Date().toISOString(),
       status: 'completed'
     };
@@ -1325,7 +1325,7 @@ const CallNextPatientScreen = ({
             {renderPatientInfo()}
             {renderForm()}
             <View style={styles.footer}>
-              <Text style={styles.footerText}>SehatLine • {doctorData.hospital || 'Capital Hospital CDA'}</Text>
+              <Text style={styles.footerText}>SehatLine • {doctorData.hospital || 'Chronic Healthcare Portal'}</Text>
               <Text style={styles.footerSub}>{doctorData.department || 'Cardiology'} Department</Text>
             </View>
           </ScrollView>

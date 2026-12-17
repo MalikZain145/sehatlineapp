@@ -46,8 +46,8 @@ function band(ws, rowIdx, ncols, text, { size = 11, fill = TEAL, color = WHITE, 
 function writeSheet(ws, title, day, admin, cols, rows) {
   const ncols = cols.length;
   ws.columns = cols.map((c) => ({ width: c.width }));
-  band(ws, 1, ncols, 'Capital Hospital', { size: 16, fill: TEAL_DARK, height: 26 });
-  band(ws, 2, ncols, 'Capital Development Authority — G-6/2, Islamabad', { size: 11, fill: TEAL_DARK });
+  band(ws, 1, ncols, 'SehatLine', { size: 16, fill: TEAL_DARK, height: 26 });
+  band(ws, 2, ncols, 'Chronic Healthcare Portal', { size: 11, fill: TEAL_DARK });
   band(ws, 3, ncols, `${title} — ${prettyDate(day)}`, { size: 12, fill: TEAL });
   band(ws, 4, ncols, `Generated: ${new Date().toLocaleString('en-PK')}    •    Records: ${rows.length}    •    Data backed up by: Sehat Line`, { size: 10, fill: TEAL });
   band(ws, 5, ncols, `Downloaded by: ${admin?.name || 'Administrator'}${admin?.email ? '  ·  ' + admin.email : ''}`, { size: 10, fill: SLATE });
@@ -112,7 +112,7 @@ async function buildWorkbook(dateArg, admin) {
 
   // Patients
   writeSheet(wb.addWorksheet('Patients'), 'Patients', day, admin,
-    [{ header: '#', width: 5 }, { header: 'Name', width: 24 }, { header: 'CNIC', width: 18 }, { header: 'Phone', width: 15 }, { header: 'CDA Card', width: 16 }, { header: 'Chronic', width: 9 }, { header: 'Status', width: 12 }],
+    [{ header: '#', width: 5 }, { header: 'Name', width: 24 }, { header: 'CNIC', width: 18 }, { header: 'Phone', width: 15 }, { header: 'Hospital Card', width: 16 }, { header: 'Chronic', width: 9 }, { header: 'Status', width: 12 }],
     patients.map((p, i) => [i + 1, p.name || '—', p.cnic || '—', p.phone || '—', p.cdaCard || '—', p.isChronic ? 'Yes' : 'No', p.accountStatus || 'active']));
 
   // Appointments (today)

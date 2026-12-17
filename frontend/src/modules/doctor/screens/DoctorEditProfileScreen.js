@@ -368,7 +368,7 @@ const DoctorEditProfileScreen = ({
           </View>
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>Capital Hospital CDA</Text>
+            <Text style={styles.footerText}>SehatLine</Text>
             <Text style={styles.footerSub}>SehatLine v{APP_VERSION}</Text>
           </View>
         </ScrollView>

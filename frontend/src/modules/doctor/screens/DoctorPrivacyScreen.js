@@ -32,7 +32,7 @@ export default function DoctorPrivacyScreen({ navigation }) {
             <Text style={styles.point}>{p}</Text>
           </View>
         ))}
-        <Text style={styles.footer}>For more information, contact Hospital Administration, Capital Hospital — CDA, Islamabad.</Text>
+        <Text style={styles.footer}>For more information, contact Hospital Administration, SehatLine.</Text>
       </ScrollView>
     </View>
   );

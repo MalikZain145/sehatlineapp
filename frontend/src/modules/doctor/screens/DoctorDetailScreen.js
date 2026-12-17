@@ -24,7 +24,7 @@ const doctorsData = [{
   patients: '5,200+',
   about: 'Dr. Sarah Ahmed is a highly experienced cardiologist with over 15 years of practice. She specializes in the diagnosis and treatment of heart conditions, with a focus on preventive cardiology and chronic heart disease management.',
   specializations: ['Preventive Cardiology', 'Heart Failure Management', 'Hypertension', 'ECG Interpretation'],
-  hospital: 'CDA Hospital Islamabad',
+  hospital: 'SehatLine',
   address: 'OPD Block, Chronic Care Center',
   room: 'Room 204 • OPD Block',
   availableTimes: ['09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '02:00 PM', '02:30 PM', '03:00 PM'],
@@ -59,7 +59,7 @@ const doctorsData = [{
   patients: '3,800+',
   about: 'Dr. Muhammad Khan is a specialist in endocrinology with expertise in diabetes management, thyroid disorders, and hormonal imbalances.',
   specializations: ['Diabetes Management', 'Thyroid Disorders', 'Hormonal Imbalances', 'Metabolic Syndrome'],
-  hospital: 'CDA Hospital Islamabad',
+  hospital: 'SehatLine',
   address: 'Chronic Care Center',
   room: 'Room 310 • Chronic Care Center',
   availableTimes: ['09:00 AM', '10:00 AM', '11:00 AM', '02:00 PM', '03:00 PM'],
@@ -129,7 +129,7 @@ const DoctorDetailScreen = ({
     findAvailableDoctors();
   }, []);
   const handleDirections = () => {
-    const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(doctor.address + ', CDA Hospital Islamabad')}`;
+    const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(doctor.address)}`;
     Linking.openURL(url);
   };
   const handleSave = () => {

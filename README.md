@@ -1,7 +1,6 @@
 # SehatLine
 
-Smart OPD queue, appointment and hospital workflow system for CDA Hospital,
-Islamabad. One mobile app with five portals: **Patient, Doctor, Pharmacy,
+Smart OPD queue, appointment and hospital workflow system for hospitals. One mobile app with five portals: **Patient, Doctor, Pharmacy,
 Laboratory and Admin**.
 
 ## Project structure

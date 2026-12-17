@@ -24,10 +24,6 @@ const ContactScreen = ({
   } = useTheme();
   const styles = makeStyles(COLORS);
   const [showMapModal, setShowMapModal] = useState(false);
-  const openMaps = () => {
-    const url = "https://www.google.com/maps/search/?api=1&query=CDA+Hospital+Islamabad";
-    Linking.openURL(url);
-  };
   const openPhone = number => {
     Linking.openURL(`tel:${number}`);
   };
@@ -37,7 +33,7 @@ const ContactScreen = ({
   const shareApp = async () => {
     try {
       await Share.share({
-        message: 'Check out SehatLine - CDA Healthcare Portal! Download now from the app store.',
+        message: 'Check out SehatLine - Chronic Healthcare Portal! Download now from the app store.',
         title: 'Share SehatLine'
       });
     } catch (error) {
@@ -181,19 +177,6 @@ const ContactScreen = ({
                 </View>
               </TouchableOpacity>
 
-              <TouchableOpacity style={[styles.contactCard, styles.cardShadow]} onPress={openMaps}>
-                <View style={styles.cardContent}>
-                  <View style={[styles.cardIcon, {
-                  backgroundColor: '#8B5CF6' + '15'
-                }]}>
-                    <Ionicons name="location-outline" size={wp(5)} color="#8B5CF6" />
-                  </View>
-                  <Text style={styles.cardTitle}>Visit Us</Text>
-                  <Text style={styles.cardValue}>CDA Hospital, G-6/2</Text>
-                  <Text style={styles.cardSub}>Islamabad, Pakistan</Text>
-                </View>
-              </TouchableOpacity>
-
               <TouchableOpacity style={[styles.contactCard, styles.cardShadow]} onPress={shareApp}>
                 <View style={styles.cardContent}>
                   <View style={[styles.cardIcon, {
@@ -257,21 +240,9 @@ const ContactScreen = ({
             </View>
           </View>
 
-          {/* Map Preview */}
-          <TouchableOpacity style={[styles.mapPreview, styles.cardShadow]} onPress={openMaps}>
-            <View style={styles.mapContent}>
-              <Ionicons name="map-outline" size={wp(6)} color={COLORS.primary} />
-              <View style={styles.mapInfo}>
-                <Text style={styles.mapTitle}>View on Google Maps</Text>
-                <Text style={styles.mapAddress}>CDA Hospital, G-6/2, Islamabad</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={wp(4.5)} color={COLORS.primary} />
-            </View>
-          </TouchableOpacity>
-
           {/* Footer */}
           <View style={styles.footer}>
-            <Text style={styles.footerText}>SehatLine v{APP_VERSION} | CDA Healthcare Portal</Text>
+            <Text style={styles.footerText}>SehatLine v{APP_VERSION} | Chronic Healthcare Portal</Text>
             <Text style={styles.footerSub}>© 2026 All Rights Reserved</Text>
           </View>
 

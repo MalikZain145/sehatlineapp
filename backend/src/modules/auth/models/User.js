@@ -6,7 +6,7 @@
 //   - laboratory→ seeded
 //   - pharmacy  → seeded
 //
-// Patients carry extra fields (CNIC, CDA card, DOB, CNIC images).
+// Patients carry extra fields (CNIC, Hospital card, DOB, CNIC images).
 // Staff accounts only need name/email/password/role.
 
 const mongoose = require('mongoose');

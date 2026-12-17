@@ -369,7 +369,7 @@ export default function ProfileScreen({ navigation }) {
           ]}
         >
           Laboratory Management System{"\n"}
-          CDA Hospital Islamabad
+          Chronic Healthcare Portal
         </Text>
       </ScrollView>
     </View>

@@ -612,7 +612,7 @@ const DoctorPortalScreen = ({
               <View style={styles.doctorDetailsRow}>
                 <View style={styles.doctorDetailItem}>
                   <Ionicons name="location-outline" size={14} color={COLORS.textLight} />
-                  <Text style={styles.doctorDetailText}>{doctor.hospital || 'Capital Hospital CDA'}</Text>
+                  <Text style={styles.doctorDetailText}>{doctor.hospital || 'SehatLine'}</Text>
                 </View>
               </View>
 

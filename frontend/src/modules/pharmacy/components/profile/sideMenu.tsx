@@ -212,7 +212,7 @@ export default function SideMenu({
     },
   ]}
 >
-        CDA Hospital, Islamabad
+        Chronic Healthcare Portal
       </Text>
 
     </View>

@@ -291,7 +291,7 @@ export default function HomeScreen({
             <Text style={styles.brand}>
               SEHAT<Text style={styles.brandAccent}>LINE</Text>
             </Text>
-            <Text style={styles.tagline}>Capital Hospital Digital Healthcare</Text>
+            <Text style={styles.tagline}>Chronic Healthcare Portal</Text>
           </View>
 
           <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('NotificationsScreen')} activeOpacity={0.6} hitSlop={{

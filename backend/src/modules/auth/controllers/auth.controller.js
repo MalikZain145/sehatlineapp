@@ -47,7 +47,7 @@ async function signup(req, res, next) {
       if (exists.email === email.toLowerCase()) { field = 'email'; label = 'email'; }
       else if (cnic && exists.cnic === String(cnic)) { field = 'cnic'; label = 'CNIC'; }
       else if (normPhone && exists.phone === normPhone) { field = 'phone'; label = 'phone number'; }
-      else if (normCard && exists.cdaCard === normCard) { field = 'cdaCard'; label = 'CDA card number'; }
+      else if (normCard && exists.cdaCard === normCard) { field = 'cdaCard'; label = 'Hospital card number'; }
 
       return res.status(409).json({
         success: false,
@@ -111,7 +111,7 @@ async function signup(req, res, next) {
     // pre-check would have returned.
     if (err && err.code === 11000) {
       const key = Object.keys(err.keyPattern || {})[0] || 'email';
-      const labels = { email: 'email', cnic: 'CNIC', phone: 'phone number', cdaCard: 'CDA card number' };
+      const labels = { email: 'email', cnic: 'CNIC', phone: 'phone number', cdaCard: 'Hospital card number' };
       return res.status(409).json({
         success: false,
         code: 'DUPLICATE',
@@ -358,7 +358,7 @@ async function checkAvailability(req, res, next) {
     if (cdaCard) {
       const raw = String(cdaCard);
       const card = raw.endsWith('-RB') ? raw : `${raw}-RB`;
-      checks.push({ field: 'cdaCard', query: { cdaCard: card }, label: 'CDA card number' });
+      checks.push({ field: 'cdaCard', query: { cdaCard: card }, label: 'Hospital card number' });
     }
 
     for (const c of checks) {

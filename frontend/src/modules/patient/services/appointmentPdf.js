@@ -102,7 +102,7 @@ export function buildAppointmentHtml(appt, { patientName = '' } = {}) {
   </style></head>
   <body><div class="sheet">
     <div class="top">
-      <div class="brand"><div class="name">SehatLine</div><div class="hosp">CDA Hospital, Islamabad</div></div>
+      <div class="brand"><div class="name">SehatLine</div><div class="hosp">Chronic Healthcare Portal</div></div>
       <div class="doc"><div class="label">Appointment</div><div class="title">Confirmation</div></div>
     </div>
     <div class="main">
@@ -116,7 +116,7 @@ export function buildAppointmentHtml(appt, { patientName = '' } = {}) {
     </div>
     <div class="notes"><h3>Please note</h3><ul>
       <li>Arrive 15 minutes before your scheduled time.</li>
-      <li>Bring your CNIC and CDA card for verification.</li>
+      <li>Bring your CNIC and Hospital card for verification.</li>
       <li>Carry previous medical records and reports.</li>
       <li>Show this pass (or the QR above) at the hospital desk.</li>
     </ul></div>

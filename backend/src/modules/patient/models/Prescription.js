@@ -2,7 +2,7 @@
 //
 // Created the moment the doctor finishes with a chronic OPD patient. It
 // carries a SNAPSHOT of the patient's identity (name, email, CNIC, phone,
-// CDA card) plus the prescribed medicines and any lab tests — this is the
+// Hospital card) plus the prescribed medicines and any lab tests — this is the
 // document that "goes to the pharmacist" (and then the lab, if tests were
 // prescribed). The pharmacy/lab staff modules don't exist yet, so for now
 // the app drives the status transitions; the record is ready for them.

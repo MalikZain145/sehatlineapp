@@ -295,7 +295,7 @@ const ChronicDashboard = ({
           <View>
             <Text style={styles.greetingHello}>Welcome back,</Text>
             <Text style={styles.greetingName}>{userData?.name || 'Patient'} 👋</Text>
-            {userData?.cdaCard && <Text style={styles.greetingCard}>CDA Card: {userData.cdaCard}</Text>}
+            {userData?.cdaCard && <Text style={styles.greetingCard}>Hospital Card: {userData.cdaCard}</Text>}
           </View>
         </View>
 
@@ -565,7 +565,7 @@ const ChronicDashboard = ({
           {renderCareTips()}
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>CDA Hospital Islamabad</Text>
+            <Text style={styles.footerText}>Chronic Healthcare Portal</Text>
             <Text style={styles.footerSub}>Chronic Care Management</Text>
           </View>
           <View style={{

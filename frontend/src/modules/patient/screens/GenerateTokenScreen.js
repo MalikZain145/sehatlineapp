@@ -860,8 +860,8 @@ const GenerateTokenScreen = ({
           <body>
             <div class="token-card">
               <div class="header">
-                <div class="hospital-name">CDA HOSPITAL</div>
-                <div class="hospital-sub">ISLAMABAD</div>
+                <div class="hospital-name">SEHATLINE</div>
+                <div class="hospital-sub">CHRONIC HEALTHCARE PORTAL</div>
               </div>
               
               <div class="token-number">${generatedToken.token}</div>
@@ -931,7 +931,7 @@ const GenerateTokenScreen = ({
               </div>
               
               <div class="footer">
-                CDA Hospital Islamabad • SehatLine Digital Token<br>
+                SehatLine Digital Token<br>
                 Generated on ${new Date().toLocaleString()}
               </div>
             </div>
@@ -1002,7 +1002,7 @@ const GenerateTokenScreen = ({
   };
   const handleShareToken = async () => {
     if (!generatedToken) return;
-    let msg = `CDA HOSPITAL - ${generatedToken.department}\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `Patient: ${generatedToken.patientName}\n` + `Token: ${generatedToken.token}\n` + `Date: ${generatedToken.date}\n` + `Time: ${generatedToken.time}\n` + `Location: ${generatedToken.room}\n` + `Wait Time: ${generatedToken.waitingTime}\n` + `People Ahead: ${generatedToken.peopleAhead}\n` + `Position: #${generatedToken.queuePosition}\n` + `Estimated: ${generatedToken.estimatedTime}\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `CDA Hospital Islamabad`;
+    let msg = `SEHATLINE - ${generatedToken.department}\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `Patient: ${generatedToken.patientName}\n` + `Token: ${generatedToken.token}\n` + `Date: ${generatedToken.date}\n` + `Time: ${generatedToken.time}\n` + `Location: ${generatedToken.room}\n` + `Wait Time: ${generatedToken.waitingTime}\n` + `People Ahead: ${generatedToken.peopleAhead}\n` + `Position: #${generatedToken.queuePosition}\n` + `Estimated: ${generatedToken.estimatedTime}\n` + `━━━━━━━━━━━━━━━━━━━━━\n` + `Chronic Healthcare Portal`;
     if (generatedToken.department === 'Pharmacy') {
       msg += `\nMedicines: ${generatedToken.departmentData.medicines.join(', ')}`;
       msg += `\nPrescription: ${generatedToken.departmentData.ref}`;
@@ -1327,9 +1327,8 @@ const GenerateTokenScreen = ({
             }}>
                 {/* Hospital Name */}
                 <View style={styles.tokenCardHeader}>
-                  <Text style={styles.tokenCardTitle}>CDA HOSPITAL</Text>
-                  <Text style={styles.tokenCardSub}>ISLAMABAD</Text>
-                  <Text style={styles.tokenCardLocation}>CDA Hospital, G-8/4, Islamabad</Text>
+                  <Text style={styles.tokenCardTitle}>SEHATLINE</Text>
+                  <Text style={styles.tokenCardSub}>CHRONIC HEALTHCARE PORTAL</Text>
                 </View>
 
                 {/* Token Number */}
@@ -1601,7 +1600,7 @@ const GenerateTokenScreen = ({
           {userData && <View style={styles.userInfo}>
               <Ionicons name="person-circle-outline" size={20} color={COLORS_CUSTOM.white} />
               <Text style={styles.userName}>{userData.name}</Text>
-              {userData.cdaCard && <Text style={styles.userCda}>CDA: {userData.cdaCard}</Text>}
+              {userData.cdaCard && <Text style={styles.userCda}>Card: {userData.cdaCard}</Text>}
             </View>}
 
           {!showForm ? renderDeptSelection() : <View>

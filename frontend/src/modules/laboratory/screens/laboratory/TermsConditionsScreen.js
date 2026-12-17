@@ -7,7 +7,7 @@ import { topPad } from '../../../../utils/safeArea';
 import { BOTTOM_SPACE } from '../../../../utils/bottomInset';
 
 const SECTIONS = [
-  { h: "Authorized Use", b: "This module is for authorized CDA Hospital laboratory staff only. You must use it strictly to process the tests referred to the laboratory and to publish accurate results." },
+  { h: "Authorized Use", b: "This module is for authorized hospital laboratory staff only. You must use it strictly to process the tests referred to the laboratory and to publish accurate results." },
   { h: "Accuracy of Results", b: "Lab staff are responsible for verifying every result before completing a report. Once a report is published it is delivered to the patient and the referring doctor, so care must be taken before marking a test complete." },
   { h: "Sample Handling", b: "Samples must be collected, labelled and processed following the hospital's standard operating procedures. The status you set (Sample Collected, Processing, Completed) must reflect the real state of the sample." },
   { h: "Account Responsibility", b: "Keep your login credentials confidential. All actions performed under your account are attributed to you." },
@@ -30,7 +30,7 @@ export default function TermsConditionsScreen({ navigation }) {
           </View>
         ))}
         <Text style={[styles.foot, { color: colors.textSecondary }]}>
-          CDA Hospital, Islamabad · Laboratory Services
+          Chronic Healthcare Portal · Laboratory Services
         </Text>
       </ScrollView>
     </View>

@@ -10,7 +10,7 @@
 //   400 NO_QR / NO_CNIC    - missing input
 //   422 NOT_A_CNIC         - the QR is not from a CNIC
 //   422 MISMATCH           - the QR CNIC differs from the typed one
-//   409 ALREADY_REGISTERED - CNIC or CDA card already has an account
+//   409 ALREADY_REGISTERED - CNIC or Hospital card already has an account
 
 const User = require('../models/User');
 const logger = require('../../../utils/logger');
@@ -30,7 +30,7 @@ function readQr(qrData, typedCnic) {
 }
 
 // Find an existing account with the typed CNIC (or the one read from the card)
-// or the typed CDA card.
+// or the typed Hospital card.
 async function findExistingByIdentity(body, readCnic = '') {
   const checks = [];
   const typedCnic = String(body.cnic || '').trim();
@@ -53,13 +53,13 @@ async function rejectIfRegistered(req, res, readCnic = '') {
   const { existing, normCard } = await findExistingByIdentity(req.body, readCnic);
   if (!existing) return false;
   const isCard = normCard && existing.cdaCard === normCard;
-  logger.warn(`CNIC verify blocked - ${isCard ? 'CDA card' : 'CNIC'} already registered (${existing.email})`);
+  logger.warn(`CNIC verify blocked - ${isCard ? 'Hospital card' : 'CNIC'} already registered (${existing.email})`);
   res.status(409).json({
     success: false,
     code: 'ALREADY_REGISTERED',
     field: isCard ? 'cdaCard' : 'cnic',
     message: isCard
-      ? 'This CDA card number is already registered to an account. Please log in instead.'
+      ? 'This Hospital card number is already registered to an account. Please log in instead.'
       : 'This CNIC is already registered to an account. Please log in instead.',
   });
   return true;
@@ -71,7 +71,7 @@ async function rejectIfRegistered(req, res, readCnic = '') {
 // sends only the QR text. The server:
 //   1. reads the 13-digit CNIC number from the QR,
 //   2. checks it matches the CNIC number the user entered,
-//   3. checks no account already uses that CNIC (or the CDA card),
+//   3. checks no account already uses that CNIC (or the Hospital card),
 //   4. returns a short-lived signed token that /register accepts as proof.
 // Nothing is uploaded or stored, so it is fast on Render's free tier.
 async function verifyCnicQr(req, res, next) {
@@ -103,7 +103,7 @@ async function verifyCnicQr(req, res, next) {
       });
     }
 
-    // Already registered? (typed/QR CNIC, dashed or plain, and the CDA card)
+    // Already registered? (typed/QR CNIC, dashed or plain, and the Hospital card)
     if (await rejectIfRegistered(req, res, qr.cnic)) return undefined;
 
     logger.success('CNIC verified from live QR scan');

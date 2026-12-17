@@ -88,7 +88,7 @@ const DoctorScheduleScreen = ({
           specialty: 'Cardiologist',
           shift: '08:30 AM – 02:00 PM',
           room: 'Room 12',
-          hospital: 'Capital Hospital CDA'
+          hospital: 'SehatLine'
         });
       }
       // On/Off-Duty comes from the doctor's REAL availability (backend), not
@@ -303,7 +303,7 @@ const DoctorScheduleScreen = ({
             </View>
             <View style={styles.infoContent}>
               <Text style={styles.infoLabel}>Hospital</Text>
-              <Text style={styles.infoValue}>{doctor?.hospital || 'Capital Hospital CDA'}</Text>
+              <Text style={styles.infoValue}>{doctor?.hospital || 'SehatLine'}</Text>
             </View>
           </View>
         </View>

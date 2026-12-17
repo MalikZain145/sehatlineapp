@@ -22,7 +22,7 @@ import { BOTTOM_SPACE, BOTTOM_INSET } from '../../../utils/bottomInset';
 const CATEGORIES = ['General', 'Diabetes', 'Blood Pressure', 'Heart', 'Eye', 'Hepatitis', 'Dental', 'Women Health'];
 const pad = (n) => String(n).padStart(2, '0');
 const toDateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const EMPTY = { title: '', category: 'General', description: '', date: '', startTime: '09:00', endTime: '13:00', venue: 'Capital Hospital, G-6/2', capacity: '' };
+const EMPTY = { title: '', category: 'General', description: '', date: '', startTime: '09:00', endTime: '13:00', venue: 'Hospital OPD Block', capacity: '' };
 
 export default function DoctorCampsScreen({ navigation }) {
   const { colors: COLORS, isDark } = useTheme();
@@ -160,7 +160,7 @@ export default function DoctorCampsScreen({ navigation }) {
               </View>
 
               <Text style={styles.label}>Venue</Text>
-              <TextInput style={styles.input} value={form.venue} onChangeText={(t) => setForm((f) => ({ ...f, venue: t }))} placeholder="e.g. Capital Hospital, G-6/2" placeholderTextColor={COLORS.textLight} />
+              <TextInput style={styles.input} value={form.venue} onChangeText={(t) => setForm((f) => ({ ...f, venue: t }))} placeholder="e.g. Hospital OPD Block" placeholderTextColor={COLORS.textLight} />
 
               <Text style={styles.label}>Capacity (optional)</Text>
               <TextInput style={styles.input} value={form.capacity} onChangeText={(t) => setForm((f) => ({ ...f, capacity: t.replace(/[^0-9]/g, '') }))} placeholder="0 = unlimited" placeholderTextColor={COLORS.textLight} keyboardType="number-pad" />

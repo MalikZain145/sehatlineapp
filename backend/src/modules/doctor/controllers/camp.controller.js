@@ -31,7 +31,7 @@ async function createCamp(req, res, next) {
       date,
       startTime: String(b.startTime || '09:00'),
       endTime: String(b.endTime || '13:00'),
-      venue: String(b.venue || 'Capital Hospital, G-6/2').trim(),
+      venue: String(b.venue || 'Hospital OPD Block').trim(),
       city: String(b.city || 'Islamabad').trim(),
       organizer: String(b.organizer || req.user.name || 'Doctor').trim(),
       free: b.free !== false,

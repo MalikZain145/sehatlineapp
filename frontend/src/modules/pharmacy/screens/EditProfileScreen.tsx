@@ -245,7 +245,7 @@ export default function EditProfileScreen() {
           style={[styles.input, { backgroundColor: theme.colors.card, color: theme.colors.text, borderColor: theme.colors.border }]}
           value={hospital}
           onChangeText={setHospital}
-          placeholder="e.g. CDA Hospital"
+          placeholder="e.g. General Hospital"
           placeholderTextColor={theme.colors.textSecondary}
         />
 

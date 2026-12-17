@@ -20,9 +20,9 @@ const healthCampSchema = new mongoose.Schema(
     startTime: { type: String, default: '09:00' },        // 'HH:mm'
     endTime: { type: String, default: '13:00' },
 
-    venue: { type: String, default: 'Capital Hospital, G-6/2' },
+    venue: { type: String, default: 'Hospital OPD Block' },
     city: { type: String, default: 'Islamabad', index: true },
-    organizer: { type: String, default: 'Capital Hospital (CDA)' },
+    organizer: { type: String, default: 'SehatLine' },
 
     free: { type: Boolean, default: true },
     capacity: { type: Number, default: 0 },   // 0 = unlimited

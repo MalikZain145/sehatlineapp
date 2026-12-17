@@ -267,7 +267,7 @@ export default function TermsConditionsScreen() {
 >
           Hospital Pharmacy Management System{"\n"}
           Version 1.0.0{"\n\n"}
-          Developed for CDA Hospital Islamabad{"\n\n"}
+          Developed by the SehatLine team{"\n\n"}
           © 2026 All Rights Reserved
         </Text>
 

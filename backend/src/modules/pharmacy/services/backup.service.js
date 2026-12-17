@@ -61,8 +61,8 @@ function bandCell(ws, rowIdx, text, { size = 11, bold = true, fill = TEAL, color
 function writeDaySheet(ws, day, rows, pharmacist) {
   ws.columns = COLS.map((c) => ({ key: c.key, width: c.width }));
 
-  bandCell(ws, 1, 'Capital Hospital', { size: 16, fill: TEAL_DARK, height: 26 });
-  bandCell(ws, 2, 'Capital Development Authority — G-6/2, Islamabad', { size: 11, fill: TEAL_DARK });
+  bandCell(ws, 1, 'SehatLine', { size: 16, fill: TEAL_DARK, height: 26 });
+  bandCell(ws, 2, 'Chronic Healthcare Portal', { size: 11, fill: TEAL_DARK });
   bandCell(ws, 3, `Pharmacy Dispensing Record — ${prettyDate(day)}`, { size: 12, fill: TEAL });
   bandCell(ws, 4, `Generated: ${new Date().toLocaleString('en-PK')}    •    Total patients dispensed: ${rows.length}    •    Data backed up by: Sehat Line`, { size: 10, fill: TEAL });
   const p = pharmacist || {};

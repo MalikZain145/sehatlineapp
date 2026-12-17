@@ -1,7 +1,7 @@
 // Email service (Gmail App Password via nodemailer).
 //
 // Sends every transactional email SehatLine needs, all in one house style
-// (teal/mint, Capital Hospital branding). Each email ships an HTML body AND
+// (teal/mint, SehatLine branding). Each email ships an HTML body AND
 // a plain-text alternative — that, plus a proper From display name and a
 // clean, link-light layout, is what keeps these landing in the inbox rather
 // than spam.
@@ -41,14 +41,14 @@ function wrap(title, bodyHtml, opts = {}) {
     <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:540px;margin:auto;background:#ffffff;border:1px solid #e3edf1;border-radius:16px;overflow:hidden">
       <div style="background:linear-gradient(135deg,${accentTop},${accentBot});padding:24px 26px">
         <h1 style="margin:0;color:#ffffff;font-size:21px;font-weight:800;letter-spacing:0.5px">SEHAT<span style="color:#d8fff6">LINE</span></h1>
-        <p style="margin:5px 0 0;color:#e6fbff;font-size:12px">Capital Hospital Digital Healthcare · CDA, G-6/2 Islamabad</p>
+        <p style="margin:5px 0 0;color:#e6fbff;font-size:12px">Chronic Healthcare Portal</p>
       </div>
       <div style="padding:26px;color:#1F2937">
         <h2 style="margin:0 0 14px;font-size:18px;color:#0f2233">${title}</h2>
         ${bodyHtml}
       </div>
       <div style="padding:16px 26px;background:#f4f8fb;color:#94a3b8;font-size:11px;line-height:1.6;text-align:center">
-        Capital Hospital (CDA) · G-6/2, Islamabad<br/>
+        SehatLine · Chronic Healthcare Portal<br/>
         This is an automated message from SehatLine. Please do not reply to this email.
       </div>
     </div>
@@ -115,7 +115,7 @@ async function sendResetSuccessEmail(to, name) {
 async function sendWelcomeEmail(to, name) {
   const html = wrap(
     `Welcome, ${name || 'Patient'} 👋`,
-    `<p style="font-size:14px;color:#5A6B7B">Your SehatLine account is ready. You can now manage your care at Capital Hospital right from your phone:</p>
+    `<p style="font-size:14px;color:#5A6B7B">Your SehatLine account is ready. You can now manage your hospital care right from your phone:</p>
      <ul style="font-size:14px;color:#334155;line-height:1.9;padding-left:18px;margin:12px 0">
        <li>Get a Chronic OPD token and track your live queue</li>
        <li>Book cardiology / specialist appointments</li>
@@ -125,7 +125,7 @@ async function sendWelcomeEmail(to, name) {
      </ul>
      <p style="font-size:13px;color:#9AA9B8;margin-top:14px">Keep your login details private. We'll never ask for your password by email.</p>`
   );
-  return send({ to, subject: 'Welcome to SehatLine — Capital Hospital', html, text: `Welcome to SehatLine, ${name || 'Patient'}! Your account at Capital Hospital is ready.` });
+  return send({ to, subject: 'Welcome to SehatLine — Chronic Healthcare Portal', html, text: `Welcome to SehatLine, ${name || 'Patient'}! Your account is ready.` });
 }
 
 // ── Biometric enrolled ─────────────────────────────────────────────────────
@@ -144,7 +144,7 @@ async function sendAppointmentBookedEmail(to, name, appt = {}) {
   const dept = (appt.department || 'Appointment').replace(/^\w/, (c) => c.toUpperCase());
   const html = wrap(
     'Appointment Confirmed ✅',
-    `<p style="font-size:14px;color:#5A6B7B">Hi ${name || 'there'}, your appointment at Capital Hospital is confirmed.</p>
+    `<p style="font-size:14px;color:#5A6B7B">Hi ${name || 'there'}, your appointment is confirmed.</p>
      <table style="width:100%;border-collapse:collapse;margin:16px 0;border-top:1px solid #eef2f5">
        ${detailRow('Department', dept)}
        ${detailRow('Doctor', appt.doctorName || '—')}
@@ -193,7 +193,7 @@ async function sendUnusualActivityEmail(to, name, meta = {}) {
 }
 
 // ── Generic branded email (used by test/utility scripts) ───────────────────
-// Wraps arbitrary body HTML in the house style (Capital Hospital / CDA look).
+// Wraps arbitrary body HTML in the house style (SehatLine look).
 async function sendBrandedEmail(to, subject, title, bodyHtml, text, opts = {}) {
   return send({ to, subject, html: wrap(title, bodyHtml, opts), text });
 }

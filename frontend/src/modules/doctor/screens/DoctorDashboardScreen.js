@@ -50,7 +50,7 @@ const DoctorDashboardScreen = ({
     certifications: doctorFromParams.certifications || ['FACC', 'FSCAI'],
     bio: doctorFromParams.bio || 'Experienced healthcare professional dedicated to patient care.',
     schedule: 'Mon, Wed, Fri - 9AM to 5PM',
-    location: 'CDA Hospital, Islamabad',
+    location: 'SehatLine',
     joinDate: 'Jan 2020',
     performance: {
       satisfaction: 98,
@@ -450,7 +450,7 @@ const DoctorDashboardScreen = ({
           </View>
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>SehatLine • CDA Hospital Islamabad</Text>
+            <Text style={styles.footerText}>SehatLine • Chronic Healthcare Portal</Text>
             <Text style={styles.footerSub}>Doctor Panel</Text>
           </View>
 

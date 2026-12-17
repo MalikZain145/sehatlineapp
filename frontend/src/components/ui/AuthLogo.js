@@ -2,7 +2,7 @@
 // (Login, Signup, Forgot Password) so they all look identical.
 //
 // Renders: glowing backlight → circular logo → "SEHAT" (white) + "LINE" (navy)
-// → "CDA Healthcare Portal" tagline.
+// → "Chronic Healthcare Portal" tagline.
 //
 // Pass `compact` on screens that need a tighter header (e.g. multi-step forms).
 
@@ -12,7 +12,7 @@ import { COLORS } from '../../theme';
 
 const { width, height } = Dimensions.get('window');
 
-export default function AuthLogo({ compact = false, subtitle = 'CDA Healthcare Portal' }) {
+export default function AuthLogo({ compact = false, subtitle = 'Chronic Healthcare Portal' }) {
   return (
     <View style={[styles.logoSection, compact && styles.logoSectionCompact]}>
       <View style={[styles.logoCircle, compact && styles.logoCircleCompact]}>

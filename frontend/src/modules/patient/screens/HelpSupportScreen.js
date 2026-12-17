@@ -105,7 +105,7 @@ export default function HelpSupportScreen({
         </Section>
 
         <Text style={styles.footer}>
-          {HOSPITAL.name}, {HOSPITAL.city}{'\n'}{HOSPITAL.address}
+          {HOSPITAL.name} · {HOSPITAL.portal}
         </Text>
 
         <View style={{

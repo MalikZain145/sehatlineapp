@@ -1,6 +1,6 @@
 // SignupScreen — modern, professional multi-step registration.
 // Step 1: Name (first + last), email, phone
-// Step 2: CNIC, CDA card, DOB (modern calendar), address
+// Step 2: CNIC, Hospital card, DOB (modern calendar), address
 // Step 3: CNIC verification — scan the BACK of the CNIC; its QR code carries
 //         the CNIC number, which must exactly match the number entered
 // Step 4: Password (with live strength meter) + confirm
@@ -94,7 +94,7 @@ export default function SignupScreen({ navigation }) {
     return `${d.slice(0, 3)}-${d.slice(3)}`;
   };
 
-  // CDA card: the patient types only the 4 digits; "-RB" is a fixed suffix.
+  // Hospital card: the patient types only the 4 digits; "-RB" is a fixed suffix.
   const formatCard = (v) => v.replace(/\D/g, '').slice(0, 4);
   const cardForBackend = () => (form.cdaCard ? `${form.cdaCard}-RB` : '');
 
@@ -118,7 +118,7 @@ export default function SignupScreen({ navigation }) {
       else if (!phoneDigits().startsWith('3')) e.phone = 'Mobile numbers start with 3 (e.g. 300, 321)';
     } else if (step === 1) {
       if (!form.cnic.trim() || form.cnic.replace(/\D/g, '').length !== 13) e.cnic = 'Enter a valid 13-digit CNIC';
-      if (!form.cdaCard.trim()) e.cdaCard = 'CDA card number is required';
+      if (!form.cdaCard.trim()) e.cdaCard = 'Hospital card number is required';
       else if (form.cdaCard.length !== 4) e.cdaCard = 'Enter the 4-digit card number';
       if (!form.dob) e.dob = 'Date of birth is required';
     } else if (step === 2 && CNIC_CAPTURE_ENABLED) {
@@ -194,7 +194,7 @@ export default function SignupScreen({ navigation }) {
       }
     }
 
-    // On the Identity step, catch an already-registered CNIC / CDA card now
+    // On the Identity step, catch an already-registered CNIC / Hospital card now
     // (this used to happen during CNIC photo verification).
     if (step === 1) {
       try {
@@ -205,7 +205,7 @@ export default function SignupScreen({ navigation }) {
         });
         setLoading(false);
         if (res && res.available === false) {
-          const which = res.field === 'cdaCard' ? 'CDA card number' : res.field === 'cnic' ? 'CNIC' : 'account';
+          const which = res.field === 'cdaCard' ? 'Hospital card number' : res.field === 'cnic' ? 'CNIC' : 'account';
           setErrors((er) => ({ ...er, [res.field === 'cdaCard' ? 'cdaCard' : 'cnic']: `This ${which} is already registered` }));
           showConfirm({
             title: 'Already Registered', message: `This ${which} is already registered. Please log in instead.`, icon: 'person-circle',
@@ -392,7 +392,7 @@ export default function SignupScreen({ navigation }) {
                 </View>
 
                 <View style={styles.field}>
-                  <Text style={styles.label}>CDA Card Number</Text>
+                  <Text style={styles.label}>Hospital Card Number</Text>
                   <View style={[styles.inputWrap, errors.cdaCard && styles.inputError]}>
                     <Ionicons name="id-card-outline" size={18} color={COLORS.secondary} style={styles.inputIcon} />
                     <TextInput
@@ -612,7 +612,7 @@ const styles = StyleSheet.create({
   },
   phonePrefixText: { fontSize: 14, fontWeight: '700', color: COLORS.text },
   phoneInput: { paddingLeft: 12 },
-  // Fixed "-RB" suffix on the CDA card field.
+  // Fixed "-RB" suffix on the Hospital card field.
   cardSuffix: {
     paddingLeft: 10, paddingRight: 14, paddingVertical: 14,
     borderLeftWidth: 1, borderLeftColor: '#E2E8F0',

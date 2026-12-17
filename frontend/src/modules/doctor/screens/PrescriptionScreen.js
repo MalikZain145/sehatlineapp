@@ -144,7 +144,7 @@ const PrescriptionScreen = ({
         medicines: medicines,
         instructions: instructions || 'No additional instructions',
         doctorName: doctor?.name || 'Dr. Unknown',
-        hospital: doctor?.hospital || 'Capital Hospital CDA',
+        hospital: doctor?.hospital || 'SehatLine',
         department: doctor?.department || 'Cardiology',
         createdAt: new Date().toISOString(),
         status: 'sent'
@@ -460,7 +460,7 @@ const PrescriptionScreen = ({
           <View style={styles.footer}>
             <Text style={styles.footerText}>SehatLine v{APP_VERSION}</Text>
             <View style={styles.footerDivider} />
-            <Text style={styles.footerSub}>Capital Hospital CDA</Text>
+            <Text style={styles.footerSub}>SehatLine</Text>
           </View>
         </ScrollView>
       </SafeAreaView>

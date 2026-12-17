@@ -115,7 +115,7 @@ export default function AdminSideMenu({ visible, onClose }) {
               <Text style={{ color: COLORS.primary }}>Sehat</Text>
               <Text style={{ color: isDark ? '#FFFFFF' : '#1E293B' }}>Line</Text>
             </Text>
-            <Text style={[styles.hospital, { color: COLORS.textSecondary }]}>CDA Hospital, Islamabad</Text>
+            <Text style={[styles.hospital, { color: COLORS.textSecondary }]}>Chronic Healthcare Portal</Text>
           </View>
         </View>
       </View>

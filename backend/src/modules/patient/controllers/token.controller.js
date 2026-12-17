@@ -565,7 +565,7 @@ function messageFor(action) {
     case 'pharmacy_done': return 'Pharmacy complete.';
     case 'get_lab_token': return 'Lab token issued. Please proceed to Laboratory.';
     case 'cancel_lab': return 'Lab token cancelled. You can reschedule it whenever you are ready.';
-    case 'complete': return 'Thank You for choosing CDA Hospital.';
+    case 'complete': return 'Thank You for choosing SehatLine.';
     default: return 'Updated.';
   }
 }

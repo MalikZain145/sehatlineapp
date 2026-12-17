@@ -169,10 +169,10 @@ const WelcomeScreen = ({ navigation }) => {
             </Animated.View>
           </View>
 
-          {/* BOTTOM — CDA + BUTTON */}
+          {/* BOTTOM — PORTAL BADGE + BUTTON */}
           <View style={styles.bottomSection}>
             <Animated.View style={[styles.cdaBadge, animatedCdaStyle]}>
-              <Text style={styles.cdaText}>CDA Hospital, Islamabad</Text>
+              <Text style={styles.cdaText}>Chronic Healthcare Portal</Text>
             </Animated.View>
 
             <Animated.View style={[styles.buttonWrap, animatedButtonStyle]}>

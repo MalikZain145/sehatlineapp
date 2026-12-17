@@ -63,10 +63,10 @@ const AboutHospitalScreen = ({
       <SafeAreaView style={styles.safeArea}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
           <View style={styles.content}>
-            <Text style={styles.sectionTitle}>About CDA Hospital</Text>
+            <Text style={styles.sectionTitle}>About SehatLine</Text>
             <Text style={styles.description}>
-              CDA Hospital, managed by the Capital Development Authority, was established in March 1981. 
-              It is a 280-bed tertiary care hospital located at G-6/2, Near Melody, Islamabad.
+              SehatLine is a Chronic Healthcare Portal that connects patients, doctors, pharmacy and 
+              laboratory in one app, so patients can take a token, track the queue and get reports from home.
             </Text>
 
             <Text style={styles.sectionTitle}>Services</Text>
@@ -107,14 +107,6 @@ const AboutHospitalScreen = ({
               </View>
             </View>
 
-            <Text style={styles.sectionTitle}>Location</Text>
-            <View style={[styles.locationCard, SHADOWS.small]}>
-              <Ionicons name="location-outline" size={wp(5)} color={COLORS.primary} />
-              <View style={styles.locationContent}>
-                <Text style={styles.locationText}>G-6/2, Near Melody, Islamabad</Text>
-              </View>
-            </View>
-
             <TouchableOpacity style={[styles.contactBtn, SHADOWS.medium]} onPress={() => navigation.navigate('ContactScreen')} activeOpacity={0.85}>
               <LinearGradient colors={[COLORS.primary, COLORS.secondary]} style={styles.contactGradient} start={{
               x: 0,
@@ -130,7 +122,7 @@ const AboutHospitalScreen = ({
           </View>
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>SehatLine • CDA Hospital Islamabad</Text>
+            <Text style={styles.footerText}>SehatLine • Chronic Healthcare Portal</Text>
           </View>
         </ScrollView>
       </SafeAreaView>

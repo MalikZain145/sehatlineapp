@@ -240,7 +240,7 @@ export default function HealthCampsScreen({
 
           <View style={styles.banner}>
             <Ionicons name="megaphone" size={24} color={COLORS.primary} />
-            <Text style={styles.bannerText}>Free screening camps at Capital Hospital & nearby. Get checked early — register in one tap.</Text>
+            <Text style={styles.bannerText}>Free screening camps at the hospital & nearby. Get checked early — register in one tap.</Text>
           </View>
 
           <View style={styles.segments}>

@@ -1,6 +1,6 @@
 // ProfileScreen — everything the account holds, and the parts they may change.
 //
-// Identity (name, CNIC, CDA card, email, date of birth) came off a verified
+// Identity (name, CNIC, Hospital card, email, date of birth) came off a verified
 // CNIC scan at signup. It is displayed but locked: rewriting it would void the
 // verification the hospital matches records against.
 //
@@ -331,7 +331,7 @@ export default function ProfileScreen({
         <Section title="Identity" note="Verified at registration · cannot be changed">
           <InfoRow icon="person-outline" label="Full Name" value={profile.name || '—'} locked />
           <InfoRow icon="card-outline" label="CNIC" value={profile.cnic || '—'} locked />
-          <InfoRow icon="id-card-outline" label="CDA Card" value={profile.cdaCard || '—'} locked />
+          <InfoRow icon="id-card-outline" label="Hospital Card" value={profile.cdaCard || '—'} locked />
           <InfoRow icon="calendar-outline" label="Date of Birth" value={profile.dob || '—'} locked />
           <InfoRow icon="mail-outline" label="Email" value={profile.email || '—'} locked />
           <InfoRow icon="call-outline" label="Phone" value={showPhone(profile.phone)} locked last />

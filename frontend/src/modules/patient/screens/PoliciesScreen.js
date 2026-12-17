@@ -26,7 +26,7 @@ if (Platform.OS === 'android' && !global.nativeFabricUIManager && UIManager.setL
 const SECTIONS = [{
   icon: 'document-text-outline',
   title: 'Terms of Use',
-  body: [`SehatLine is the digital front desk for ${HOSPITAL.name}, ${HOSPITAL.city}. It lets you take a queue token, book a specialist appointment, follow your position in the queue, and view your reports.`, 'It does not diagnose, prescribe, or give medical advice. Every clinical decision is made by a doctor at the hospital.', 'You must be registered with the hospital and hold a valid CDA card to use the app. One person, one account.']
+  body: [`SehatLine is the hospital's digital front desk. It lets you take a queue token, book a specialist appointment, follow your position in the queue, and view your reports.`, 'It does not diagnose, prescribe, or give medical advice. Every clinical decision is made by a doctor at the hospital.', 'You must be registered with the hospital and hold a valid Hospital card to use the app. One person, one account.']
 }, {
   icon: 'medical-outline',
   title: 'Medical Disclaimer',
@@ -38,7 +38,7 @@ const SECTIONS = [{
 }, {
   icon: 'lock-closed-outline',
   title: 'Your Account',
-  body: ['Your CNIC, CDA card, name and date of birth were verified once at registration and cannot be changed in the app. If any of them is wrong, contact the hospital records office.', 'You control your medical details — blood group, allergies and chronic illnesses. Chronic illnesses affect your position in the queue, so keep them current.', 'Biometric sign-in stores a one-way hash of your device fingerprint. We never see the fingerprint itself.']
+  body: ['Your CNIC, Hospital card, name and date of birth were verified once at registration and cannot be changed in the app. If any of them is wrong, contact the hospital records office.', 'You control your medical details — blood group, allergies and chronic illnesses. Chronic illnesses affect your position in the queue, so keep them current.', 'Biometric sign-in stores a one-way hash of your device fingerprint. We never see the fingerprint itself.']
 }, {
   icon: 'time-outline',
   title: 'Queue & Appointments',
@@ -93,7 +93,7 @@ export default function PoliciesScreen({
         <View style={styles.footer}>
           <Text style={styles.version}>SehatLine v{APP_VERSION}</Text>
           <Text style={styles.footerSub}>
-            {HOSPITAL.name} · {HOSPITAL.city}
+            {HOSPITAL.name} · {HOSPITAL.portal}
           </Text>
           <Text style={styles.footerNote}>
             Questions about these terms? Reach the records office through Help & Support.

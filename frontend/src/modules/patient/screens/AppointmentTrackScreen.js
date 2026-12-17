@@ -162,7 +162,7 @@ export default function AppointmentTrackScreen({
       </View>}
 
       {/* Thank-you when the appointment is over */}
-      <ThemedPrompt visible={done} variant="success" icon="checkmark-circle" title="Thank You!" message="Thank You for choosing CDA Hospital. We wish you good health." primaryLabel="Back to Home" onPrimary={() => {
+      <ThemedPrompt visible={done} variant="success" icon="checkmark-circle" title="Thank You!" message="Thank You for choosing SehatLine. We wish you good health." primaryLabel="Back to Home" onPrimary={() => {
       setDone(false);
       navigation.reset({
         index: 0,

@@ -28,12 +28,12 @@ const { theme } = useTheme();
 
 const emailSupport = () => {
   Linking.openURL(
-    "mailto:support@cdahospital.pk?subject=Pharmacy Support"
+    "mailto:support@sehatline.com?subject=Pharmacy Support"
   );
 };
 
 const openWebsite = () => {
-  Linking.openURL("https://www.cdahospital.pk");
+  Linking.openURL("https://sehatline.com");
 };
 
   return (
@@ -102,13 +102,13 @@ const openWebsite = () => {
 <SupportCard
   icon="mail-outline"
   title="Email Support"
-  subtitle="support@cdahospital.pk"
+  subtitle="support@sehatline.com"
   onPress={emailSupport}
 />
 <SupportCard
   icon="globe-outline"
   title="Hospital Website"
-  subtitle="www.cdahospital.pk"
+  subtitle="sehatline.com"
   onPress={openWebsite}
 />
 

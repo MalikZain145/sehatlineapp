@@ -23,7 +23,7 @@ export default function AboutAppScreen({ navigation }) {
 
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           The SehatLine Laboratory module is the diagnostic hub of the SehatLine
-          hospital system for CDA Hospital, Islamabad. Lab technicians receive
+          hospital system. Lab technicians receive
           patients referred from the OPD after their pharmacy visit, collect and
           process samples, and publish reports straight to the patient's app —
           with automatic analysis of out-of-range values.
@@ -35,7 +35,7 @@ export default function AboutAppScreen({ navigation }) {
         </Text>
 
         <Text style={[styles.foot, { color: colors.textSecondary }]}>
-          © {new Date().getFullYear()} SehatLine · CDA Hospital, Islamabad
+          © {new Date().getFullYear()} SehatLine · Chronic Healthcare Portal
         </Text>
       </ScrollView>
     </View>

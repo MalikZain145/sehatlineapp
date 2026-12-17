@@ -250,7 +250,7 @@ async function changePassword(req, res, next) {
 // ── UPDATE PROFILE ────────────────────────────────────────────────────────
 // PATCH /api/auth/settings/profile
 //
-// Only medical and contact details are editable. Name, CNIC, CDA card, email
+// Only medical and contact details are editable. Name, CNIC, Hospital card, email
 // and date of birth came off a verified CNIC scan at signup — letting the
 // patient rewrite them would silently void that verification, and the hospital
 // relies on it to match records.
